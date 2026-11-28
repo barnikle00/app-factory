@@ -93,7 +93,7 @@ def test_the_launcher_refuses_loudly_when_no_python_is_new_enough(tmp_path):
     fake.write_text("#!/bin/sh\nexit 1\n")
     fake.chmod(0o755)
     r = subprocess.run([str(ROOT / "scripts" / "py"), "-c", "print('ran')"], capture_output=True,
-                       text=True, env={"PATH": f"{shim}:/usr/bin:/bin"})
+                       text=True, env={"PATH": str(shim)})  # the shim alone: a newer python3 in /usr/bin (any Linux) must not be found
     assert r.returncode == 1 and "did NOT run" in r.stderr and "not a pass" in r.stderr
     ok = subprocess.run([str(ROOT / "scripts" / "py"), "-c", "print('ran')"], capture_output=True, text=True)
     assert ok.returncode == 0 and ok.stdout.strip() == "ran"

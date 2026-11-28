@@ -41,11 +41,18 @@ def test_it_starts_a_server_that_speaks_postgresql(tmp_path):
                 assert s.recv(1) in (b"S", b"N")                # only a PostgreSQL answers this
         """), encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(TOOLING)}
+
+    def running() -> set[str]:
+        # Other runs may have their own realdb containers at the same time (a shared test server): only
+        # what THIS run started counts, so compare before and after.
+        out = subprocess.run(["docker", "ps", "-q", "--filter", "name=realdb-"], capture_output=True, text=True)
+        return set(out.stdout.split())
+
+    before = running()
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
                        capture_output=True, text=True, env=env, timeout=180)
     assert p.returncode == 0, p.stdout + p.stderr
-    left = subprocess.run(["docker", "ps", "-q", "--filter", "name=realdb-"], capture_output=True, text=True)
-    assert left.stdout.strip() == "", "the container must be removed after the run"
+    assert running() - before == set(), "the container must be removed after the run"
 
 
 def test_without_docker_the_data_tests_fail_rather_than_skip(tmp_path):
