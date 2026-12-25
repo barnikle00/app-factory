@@ -18,24 +18,12 @@ from app.auth.owner import make_owner
 from app.core.outside import Refused, guarded_write
 from app.core.switches import preview_switch, set_switch, write_switch
 from app.core.text import utc_now
-from app.db.session import create_engine, create_session_factory, session_scope
+from app.db.session import session_scope
 from app.web.app import create_app
 from tests.conftest import make_settings
+from tests.db import with_db
 
 pytestmark = pytest.mark.realdb
-
-
-def with_db(dsn: str, work):
-    """Run `work(factory)` on its own engine and loop, and close both."""
-
-    async def go():
-        engine = create_engine(make_settings(dsn).database)
-        try:
-            return await work(create_session_factory(engine))
-        finally:
-            await engine.dispose()
-
-    return asyncio.run(go())
 
 
 @pytest.fixture

@@ -43,6 +43,11 @@ from collections.abc import Iterator
 import pytest
 
 IMAGE = os.environ.get("REALDB_IMAGE", "postgres:17-alpine")
+# A suite opens hundreds of connections, and proving a password 4,096 times over for each one is half their
+# cost (50 ms → 26 ms, 2026-12-25). One round still refuses a wrong password. PostgreSQL 16 and newer.
+CHEAP_PASSWORDS = (
+    [] if "REALDB_IMAGE" in os.environ else ["-e", "POSTGRES_INITDB_ARGS=-c scram_iterations=1"]
+)
 READY_SECONDS = 60
 LABEL = "factory.realdb"
 STALE_HOURS = 6
@@ -137,6 +142,7 @@ def realdb_url() -> Iterator[str]:
             "POSTGRES_PASSWORD=realdb",
             "-e",
             "POSTGRES_DB=app",
+            *CHEAP_PASSWORDS,
             "-p",
             f"127.0.0.1:{port}:5432",
             IMAGE,

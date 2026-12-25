@@ -151,8 +151,10 @@ Brief every phase agent with exactly these ten fields, in this order:
                   in START FILES, number and one line each,
                   quoted, never "read adr/". Close with: "These are recorded decisions. If
                   one is wrong for this phase, STOP and say so — do not work around it.">
-6  VERIFY         <the project's verification command, verbatim. If this phase touches a
-                  template or a stylesheet IN A FACTORY PROJECT, add
+6  VERIFY         <the quick check (step 3), verbatim: this phase's tests and the related
+                  ones, lint, types. NOT the full suite: the orchestrator runs that once,
+                  after the reviews. If this phase touches a template or a stylesheet
+                  IN A FACTORY PROJECT, add
                   `${CLAUDE_PLUGIN_ROOT}/scripts/verify_design.py --project
                   <project> --url <a page this phase changed>` — it measures contrast and
                   375px overflow in a real browser, which no amount of reading the source can.
@@ -249,16 +251,17 @@ If the retry also returns `partial` or `blocked`: stop the run, show the user th
 table in plain language — which parts work, which don't, what the agent thinks is in the way —
 and leave the tree uncommitted for the user to look at.
 
-**3 — Verify — and never claim a pass you did not see.**
+**3 — The quick check — and never claim a pass you did not see.** The full suite runs **once per
+phase**, in step 5, on the finished tree. Until then every check is quick, because every finding of a
+review changes the code, and a full run made before it has to be made again.
 - the phase's own `success_criteria`, each one checked explicitly
-- **then the project's full regression suite**, every time, after every phase
+- **the related tests:** the test files this phase wrote or changed, plus every test file that names a
+  module, template or table it changed (`grep -rl` for the names under `tests/`). In a factory project:
+  `${CLAUDE_PLUGIN_ROOT}/scripts/verified.py --try <repo> -- <project python> -m pytest -q <those files>`
+  (`--try` records nothing, so a quick check can never unlock a commit), then lint and types.
+  In any other project: its own test command, on those files
 - capture the raw output. "Tests pass" without the output is not a verification.
-- **In a factory project, run the suite through the recorder:**
-  `${CLAUDE_PLUGIN_ROOT}/scripts/verified.py <repo> -- <verification command>`. The commit lock refuses a commit
-  whose content is not exactly what the tests last passed on, so stage everything the run tested and
-  commit straight after it, changing nothing in between.
-- **red = stop the whole run.** Do not start the next phase. Do not "fix it later". Report
-  which suite failed, with its output.
+- red here is an unfinished phase (2b), not yet a stop.
 - **In a factory project, then the size:** `${CLAUDE_PLUGIN_ROOT}/scripts/budget-check.py <project>`. Over the
   code budget = stop the run (condition 7). Do not trim code to squeeze under it inside the phase:
   the choice between simplifying and raising the number is the user's.
@@ -281,8 +284,9 @@ returns exactly:
 
 A mismatch quotes **both** sides; "looks different" is not one. Any mismatch or unmarked stand-in
 makes the phase `partial`: one retry (2b) whose criteria are those lines, verbatim; a second
-`partial` stops the run. `UNSURE` lines go into the run report for the user and do not block. The
-review costs one small subagent per phase — it sees one phase's rows and changed files, not the
+`partial` stops the run. After the retry come the quick check and 3b–3d again, on what the retry
+changed: no code is committed that a reviewer has not seen. `UNSURE` lines go into the run report for
+the user and do not block. The review costs one small subagent per phase — it sees one phase's rows and changed files, not the
 project — and it is the cheapest place this drift will ever be caught.
 
 **Say where you are working.** At the start of the run, `${CLAUDE_PLUGIN_ROOT}/scripts/busy.py claim
@@ -324,23 +328,38 @@ Should fix / Nice to have**, and a last line `Lean: -N lines possible`. **Must f
 saved, phase by phase, not only at the budget. Where a finding contradicts the locked design, the
 design wins and the finding goes to `UNSURE`.
 
-**4 — Keep the map true, in the same commit.** If the change touches anything the project's
-maintenance rules list (schema, chokepoint, trap, job, role/gate, test procedure…), update
-that document **in the commit that makes the change** — not afterwards. Append the dated
-revision line the project's convention asks for.
+**4 — Finish the paperwork, before the full run.** The lock compares the whole tree, so a line written
+after the run costs another run. Now, not later:
+- if the change touches anything the project's maintenance rules list (schema, chokepoint, trap, job,
+  role/gate, test procedure…), update that document, with the dated revision line the project's
+  convention asks for;
+- the phase's trace rows to `done` with their `verified by`;
+- the register row to done. The commit that carries the row is the phase's commit and its message names
+  the phase, so no hash is written in it;
+- the phase's long note to `PROGRESS-notes.md`, with any new trap's headline in `PROGRESS.md`, and the
+  `## Resume` block replaced: this phase done, which phase is next.
 
-**5 — Commit.** One commit per phase, message naming the phase number and what it did.
-**Never `git push`.** Local history only.
-
-**6 — Record.** Update the register row to done + the commit hash, and replace the `## Resume`
-block so a dead session can resume; the phase's long note goes to `PROGRESS-notes.md`, with any new
-trap's headline in `PROGRESS.md`. Then next phase, fresh context.
+**5 — The full suite, once, then the commit.** Stage everything, then run the project's whole
+verification command. In a factory project it goes through the recorder:
+`${CLAUDE_PLUGIN_ROOT}/scripts/verified.py <repo> -- <verification command>`. The commit lock refuses a
+commit whose content is not exactly what the tests last passed on, so commit straight after it, changing
+nothing in between. Read the raw output: the number of tests that ran, not only the colour. A `HEAVY` line names
+a test of 20 s or more, which every later phase will wait for. One this phase wrote is made lighter before the
+commit, without checking less; an older one goes into the run report.
+- **Green → commit.** One commit per phase, message naming the phase number and what it did.
+  **Never `git push`.** Local history only. Then the next phase, fresh context.
+- **Red, and the phase's one retry is unused →** the phase is `partial`: the failing tests with their
+  output are the retry's criteria. The rows of step 4 go back to open first. Then the quick check, the
+  reviews of what the retry changed, step 4, and this step again.
+- **Red again, or the retry was already used → stop the whole run.** Do not start the next phase. Do not
+  "fix it later". Never skip, loosen or delete the failing test to get past it. Report which suite
+  failed, with its output.
 
 ## The eight stop conditions
 
 Stop the run, report where it stopped and why, and leave the tree committed and green:
 
-1. **A test went red** — the phase's own criteria or any regression suite.
+1. **The full suite is red and the phase has no retry left** (step 5).
 2. **A phase came back unfinished twice**, or came back `blocked` (see 2b — `blocked` gets no
    retry at all).
 3. **The next phase has no written success criteria.**
@@ -367,8 +386,8 @@ Stop the run, report where it stopped and why, and leave the tree committed and 
    defect it finds becomes one fix phase, built and green before any later phase starts. This is
    where the first factory app found eight defects in a day — after its last phase instead of its sixth.
 
-The only one of these that leaves an uncommitted tree is 2 — a twice-unfinished phase, kept for
-the user to look at.
+The only ones of these that leave an uncommitted tree are 1 and 2 — a red or twice-unfinished phase,
+its rows open again, kept for the user to look at.
 
 ## Never, in this mode
 
@@ -388,8 +407,8 @@ The trace is how "nothing from the design is lost" is proven rather than hoped f
   text `build-spec` put in the phase prompt. Field 4 (START FILES) adds the design sections
   (file + §) and the prototype functions those rows name — quoted where short, so the subagent
   does not go hunting through the whole design.
-- **Record.** When a phase comes back complete, set each row it built to `done` with its
-  `verified by`, in the **same commit** as the code. A row is never `done` without the test that
+- **Record.** When a phase comes back complete and reviewed, set each row it built to `done` with its
+  `verified by`, before the full run (step 4) and in the **same commit** as the code. A row is never `done` without the test that
   proves it.
 - **Never bend the design to fit the code.** If the subagent reports that a row cannot be built as
   designed, or that it built it differently, the phase is `blocked`: stop the run and put the

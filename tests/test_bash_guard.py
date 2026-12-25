@@ -97,6 +97,9 @@ def test_the_trailer_rule_is_the_workspace_s_own_choice(tmp_path):
     ("ssh root@192.0.2.1 'cd {app} && pytest'", False),
     ("pip install pytest", False),
     ("cd {app} && python tests/verify_ledger.py", True),
+    ("cd {app} && .venv/bin/python /x/scripts/split-tests.py", True),
+    ("/x/scripts/verified.py {app} -- .venv/bin/python /x/scripts/split-tests.py", False),
+    ("git diff scripts/split-tests.py", False),
     ("cd {other} && pytest", False),
 ])
 def test_pytest_by_hand_is_refused_in_a_factory_project_when_a_test_server_is_set(command, refused, tmp_path, monkeypatch):

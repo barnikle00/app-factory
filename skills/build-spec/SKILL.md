@@ -137,7 +137,8 @@ roles, health, the jobs loop or the outside-write guard as phases — they exist
 phase *extends* them: a new settings class, a new role, a job on the schedule, a guarded target.
 Every write to an outside system goes through `app/core/outside.py` (ADR 0010); its switch starts off.
 The verification command in `SPEC.md` is the kit's:
-`.venv/bin/python -m pytest -q && .venv/bin/ruff check . && .venv/bin/pyrefly check`.
+`.venv/bin/python ${CLAUDE_PLUGIN_ROOT}/scripts/split-tests.py && .venv/bin/ruff check . && .venv/bin/pyrefly check`
+(the whole suite in parts side by side; it fails unless every test pytest lists was run).
 
 Then write **one** project ADR, `0100`, naming what this app assumes about scale — row counts,
 concurrent users, and the one thing that would break first. An honest small number is worth
@@ -233,6 +234,10 @@ for that phase — not all of it; a kitchen-sink prompt wastes tokens and dilute
   and every one comes back `ok`: a test that asks the server whether a form would be accepted does
   not prove the page can send it. The first factory app shipped both failures. A button that lives in a tab, a dialog or
   a later step gets its own `route:` in its trace row — the address that shows it.
+- **Tests that stay light — every app with a suite.** The whole suite runs before every commit, so a slow test is
+  paid for in every later phase. Say in each prompt that writes tests: make once per file what tests only read,
+  use the kit's `with_db` and `fresh_url` (`tests/`, its README says how), one kind of page per browser test, no
+  `sleep`. A test of 20 s or more needs its reason written above it.
 - **Stand-ins — factory apps.** When a phase needs something a later phase builds, the prompt
   names it and says: *"Leave a stand-in marked `STAND-IN(phase NN): <what replaces it>`."* And the
   later phase's prompt lists the stand-ins it must replace, by file, as success criteria.

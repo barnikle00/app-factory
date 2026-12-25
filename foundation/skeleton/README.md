@@ -23,6 +23,20 @@ It is a starting point the project owns from then on, not a library it imports.
 | Container, compose, deploy checklist | `Dockerfile`, `docker-compose.yml`, `deploy/` | — |
 | Tests: pages and rules without a database, data on a real one | `tests/` | Real runs |
 
+## How the suite stays fast as the app grows
+
+It runs whole before every commit, so its length is paid at every phase. A suite is not made slow by its
+number of tests but by what each one does again:
+
+- **Database work goes through `with_db`** (`tests/db.py`): one connection for the run, not one per call.
+- **A test that must be alone takes `fresh_url`**, a ready copy in a moment. Never run the migrations per test.
+- **What tests only read is made once per file** (`scope="module"`): the organisation, the people, the running
+  app, the signed-in browser. A test makes for itself only what it changes.
+- **One browser test covers one kind of page.** Many pages → `parametrize`, over several files: the parts of a
+  run can share files between them, never one long test.
+- **Settings that are slow on purpose are cheap in tests** (password hashing in `make_settings`), and nothing
+  waits with `sleep`: wait for the thing itself.
+
 **Not in it, on purpose:** the look (it comes from the app's own prototype), any domain table, any
 outside client. `base.css` and `home.html` are placeholders the first screen phase replaces.
 
