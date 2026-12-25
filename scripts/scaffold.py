@@ -79,7 +79,7 @@ def prove(project: Path) -> int:
     """The kit's own suite, on a real database, before a line of the app is written."""
     where = venv_bin(project)
     for cmd in (["uv", "venv", "-q", "-p", "3.11", ".venv"],
-                ["uv", "pip", "install", "-q", "-p", str(where / "python"), "-r", "requirements-dev.txt"],
+                ["uv", "pip", "install", "-q", "-p", ".venv", "-r", "requirements-dev.txt"],  # the folder: uv on Windows does not find `python` without .exe
                 [str(where / "python"), "-m", "pytest", "-q"],
                 [str(where / "ruff"), "check", "."],
                 [str(where / "pyrefly"), "check"]):

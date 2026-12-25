@@ -60,7 +60,7 @@ def scaffold(tmp_path: Path, profile: str | None) -> Path:
 
 def verify(project: Path) -> None:
     assert sh(project, "uv", "venv", "-q", "-p", "3.11", ".venv").returncode == 0
-    install = sh(project, "uv", "pip", "install", "-q", "-p", ".venv/bin/python",
+    install = sh(project, "uv", "pip", "install", "-q", "-p", ".venv",
                  "-r", "requirements-dev.txt")
     assert install.returncode == 0, install.stderr[-2000:]
     for cmd in ((".venv/bin/python", "-m", "pytest", "-q"),
