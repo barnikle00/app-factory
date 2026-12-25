@@ -48,6 +48,9 @@ the stack list, the decision records and the hooks assume that. It runs on **mac
 (git, Python 3.11+; Docker for the real-database tests). **Windows is prepared, not yet proven**: say so to a user on it, and
 run the doctor first. It needs Git for Windows, whose bash runs the hooks.
 
+**No test server is needed.** The tests run on the user's own computer, in as many parts as it can carry. A server of
+their own is an option (README, *What it is for*); never ask for one, and never call the factory limited without it.
+
 **On Windows** two things read differently in every skill and prompt: a script is run through the launcher,
 `"${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py" …`, and a project's own programs are in
 `.venv/Scripts/`. Still write `.venv/bin/` in `ARCHITECTURE.md` and the prompts: `verified.py` translates it.

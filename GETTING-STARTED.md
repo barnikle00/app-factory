@@ -8,8 +8,10 @@ and tell us when it is not.
 - **macOS or Linux**, with `git` and **Python 3.11 or newer**. Windows is prepared but not yet proven: there, also
   install [Git for Windows](https://git-scm.com), whose shell runs the factory's hooks.
 - **Claude Code** (the plugin runs inside it).
-- For building (not for the design steps): `ruff`, `uv`, **Docker** (running), and `playwright`.
+- For building (not for the design steps): `ruff`, `uv`, **Docker** (running; or a PostgreSQL of your own,
+  see the README), and `playwright`.
   You can start the design interview without them and install them when you reach the build.
+- **No server.** The tests run on your own computer and leave room for your other work.
 
 Not sure what you have? Install the plugin (next step), start Claude Code, and say
 **"run the factory doctor"**. It lists what is missing and the exact command to fix each item.

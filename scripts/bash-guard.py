@@ -57,7 +57,7 @@ TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/
 TRAILER = re.compile(r"co-authored-by\s*:", re.IGNORECASE)
 ABSOLUTE = re.compile(r"(?<![\w.])(?:[A-Za-z]:[\\/]|/)[^\s'\";&|()<>]+")  # /work/shop, C:\work\shop
 LOCAL = Path(__file__).resolve().parent / "guard-local.json"
-VERIFIED = Path(__file__).resolve().parent / "verified.py"
+VERIFIED = (Path(__file__).resolve().parent / "verified.py").as_posix()  # shown to the agent; its shell eats a backslash
 
 
 def local_rules() -> dict:

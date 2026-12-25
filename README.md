@@ -24,8 +24,15 @@ Server-rendered **web apps in Python** — FastAPI, PostgreSQL, Jinja templates:
 internal tools, bots with an admin side. The starter kit, the library list, the decision records and
 the hooks all assume that. It runs on **macOS and Linux** (git, Python 3.11+; Docker for
 the real-database tests). **Windows is prepared but not yet proven on a real machine**: it needs Git for Windows,
-whose own shell runs the hooks, and a PostgreSQL for the data tests (Docker Desktop, or one you point
-`REALDB_ADMIN_URL` at).
+whose own shell runs the hooks. **Without Docker**, on any system, the data tests can use a PostgreSQL installed on the
+computer: set `REALDB_ADMIN_URL` to its superuser's address, `postgresql://postgres:<password>@127.0.0.1:5432/postgres`.
+Each run makes databases of its own there and drops them.
+
+**Your own computer is enough.** Everything, the tests included, runs where you work; no server is needed. The tests
+leave room for your other work: two processor cores stay free, and 8 GB of memory gets two test processes at once,
+16 GB four. If you have a spare Linux machine you can reach with an ssh key (with `uv`, Docker and `flock`), the tests
+can run there instead: write `{"host": "you@machine", "root": "/home/you/tests", "slots": 1}` in `~/.config/factory/test-server.json`. From then
+on tests run only there; delete the file and they run on your computer again.
 
 For another kind of project (a mobile app, a static site, a CLI) the design half still helps —
 interview, architecture decisions, trace, spec — but there is no starter kit and the Python gates do
@@ -100,8 +107,7 @@ records, run the design linter, refuse a few shell commands that reach into othe
 `build-spec` also points the new app's own git at `githooks/` (`core.hooksPath`), so commits made
 outside Claude Code meet the same lock; after a plugin update the session note tells you if that
 path needs setting again. A session-start hook prints a short note naming the factory
-projects. Nothing is sent anywhere; no network calls are made by the hooks. (If you name a test server of your
-own in `~/.config/factory/test-server.json`, `scripts/verified.py` runs the tests there over ssh.) Elsewhere they exit
+projects. Nothing is sent anywhere; no network calls are made by the hooks. Elsewhere they exit
 immediately without touching anything.
 
 ## Updating

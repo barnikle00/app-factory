@@ -10,6 +10,7 @@ check that cannot run is never reported as a pass.
 from __future__ import annotations
 
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -29,10 +30,13 @@ def has_bash() -> bool:
         return False
 
 
-def docker_running() -> bool:
+def database() -> bool:
+    """Something the data tests can make a throwaway PostgreSQL on."""
+    if os.environ.get("REALDB_ADMIN_URL"):
+        return True
     if shutil.which("docker") is None:
-        return False
-    return subprocess.run(["docker", "info"], capture_output=True).returncode == 0
+        return False  # on Windows, Docker may be set to Windows containers, and PostgreSQL's is a Linux one
+    return subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True, text=True).stdout.strip() == "linux"
 
 
 # (name, ok, why it matters, how to fix, required for every project?)
@@ -50,9 +54,10 @@ CHECKS = [
      "builds a new app's virtual environment from the starter kit",
      'powershell -c "irm https://astral.sh/uv/install.ps1 | iex"' if WINDOWS
      else "curl -LsSf https://astral.sh/uv/install.sh | sh", False),
-    ("Docker (running)", docker_running(),
+    ("a PostgreSQL for tests (Docker running, or REALDB_ADMIN_URL)", database(),
      "a throwaway PostgreSQL for the tests that touch data (ADR: tested on the real thing)",
-     "install and start Docker Desktop or the Docker engine", False),
+     "install and start Docker Desktop (with Linux containers) or the Docker engine; or, without Docker, set "
+     "REALDB_ADMIN_URL to a PostgreSQL superuser's address: postgresql://postgres:<password>@127.0.0.1:5432/postgres", False),
     ("playwright", importlib.util.find_spec("playwright") is not None,
      "presses every button and measures contrast and phone layout in a real browser",
      "python3 -m pip install playwright && python3 -m playwright install chromium", False),

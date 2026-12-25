@@ -45,9 +45,13 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _here import memory_gb  # noqa: E402
+
 HEAVY = 20  # seconds in one test: the parts cannot share it, so it holds the whole run up
 ALONE = re.compile(r"^# RUN-ALONE: \S", re.M)
 MAX_PARTS = 4  # each part holds a PostgreSQL and maybe a browser in memory
+TEST_MACHINE = "FACTORY_TEST_MACHINE"  # set where a machine is there for the tests: verified.py on a test server, a CI run
 TIMES = Path(os.environ.get("FACTORY_TIMES_DIR", Path.home() / ".cache" / "factory" / "test-times"))
 
 # Loaded into every pytest process: what was found, and what each test did.
@@ -154,9 +158,16 @@ def again(hands: list[list[str]], files: Counter, times: dict[str, float], parts
     return [sorted(hand, key=order.__getitem__) for hand in hands]
 
 
+def room(cores: int, memory: float, all_of_it: bool) -> int:
+    """How many parts at once. Most people test on the computer they work on: it keeps two cores, and a part
+    counts for 4 GB, so 8 GB of memory gets two parts and 16 GB gets four."""
+    return max(1, min(MAX_PARTS, cores if all_of_it else min(cores - 2, round(memory / 4))))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--parts", type=int, default=min(MAX_PARTS, os.cpu_count() or 1))
+    ap.add_argument("--parts", type=int, default=room(os.cpu_count() or 1, memory_gb(), TEST_MACHINE in os.environ),
+                    help="how many at once; by itself, what this machine can carry")
     ap.add_argument("--in", dest="where", action="append", default=[], help="only the tests under this folder or file")
     ap.add_argument("--report", type=Path, help="write every test, what it did and its seconds here, as JSON")
     ap.add_argument("options", nargs="*", help="pytest options, after -- (never a path: that is --in)")

@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import _here  # noqa: E402
@@ -26,7 +28,23 @@ def test_a_verification_command_is_written_once():
     cmd = ["bash", "-c", ".venv/bin/python -m pytest && .venv/bin/ruff check ."]
     assert _here.windows_paths(cmd)[2] == ".venv/Scripts/python -m pytest && .venv/Scripts/ruff check ."
     if not _here.WINDOWS:
-        assert _here.runnable(cmd) == cmd
+        assert _here.runnable(cmd, Path("/work")) == cmd
+
+
+def test_a_file_another_program_has_open_is_waited_for():
+    """Asking the loop how it is doing, at the moment it wrote its state, ended it on Windows (2026-12-26)."""
+    tries = []
+
+    def replace():
+        tries.append(1)
+        if len(tries) < 4:
+            raise PermissionError("the other program has it open")
+        return "done"
+
+    assert _here.patiently(replace, windows=True) == "done"
+    with pytest.raises(PermissionError):  # elsewhere it means what it says
+        tries.clear()
+        _here.patiently(replace, windows=False)
 
 
 def test_the_lock_is_held_by_one_process_and_dropped_when_it_dies(tmp_path):

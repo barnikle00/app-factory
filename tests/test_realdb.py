@@ -17,14 +17,14 @@ import uuid
 from pathlib import Path
 
 import pytest
+from test_skeleton import linux_docker
 
 TOOLING = Path(__file__).resolve().parent.parent / "foundation" / "tooling"
 sys.path.insert(0, str(TOOLING))
 
 needs_docker = pytest.mark.skipif(
-    shutil.which("docker") is None
-    or subprocess.run(["docker", "info"], capture_output=True).returncode != 0,
-    reason="Docker is not running on this machine — the factory's own test of the fixture needs it")
+    not linux_docker(),
+    reason="Docker (Linux containers) is not running on this machine — the factory's own test of the fixture needs it")
 
 
 @needs_docker
@@ -53,6 +53,7 @@ def test_it_starts_a_server_that_speaks_postgresql(tmp_path):
             assert [m for m in mounts if m["Type"] == "volume"] == [], mounts
         """), encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(TOOLING), "REALDB_RUN_ID": run_id}
+    env.pop("REALDB_ADMIN_URL", None)
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
                        capture_output=True, text=True, env=env, timeout=180)
     assert p.returncode == 0, p.stdout + p.stderr
@@ -66,6 +67,7 @@ def test_without_docker_the_data_tests_fail_rather_than_skip(tmp_path):
     test.write_text("from realdb import realdb_url  # noqa: F401\n\n"
                     "def test_needs_db(realdb_url):\n    pass\n", encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(TOOLING), "PATH": str(tmp_path)}   # no docker on PATH
+    env.pop("REALDB_ADMIN_URL", None)
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
                        capture_output=True, text=True, env=env)
     out = p.stdout + p.stderr

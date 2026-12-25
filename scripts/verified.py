@@ -66,6 +66,7 @@ SKIP = re.compile(r"(^|/)(\.venv|node_modules|__pycache__|\.pytest_cache|\.ruff_
 REMOTE = r"""
 set -e
 R=$1; P=$2; SLOTS=$3; shift 3
+export FACTORY_TEST_MACHINE=1  # this machine is there for the tests: split-tests.py may use all of it
 # Playwright has no build for Ubuntu 26.04 yet; its 24.04 build runs there.
 [ "$(. /etc/os-release 2>/dev/null; echo "$ID$VERSION_ID")" = ubuntu26.04 ] && export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64
 mkdir -p "$P"
@@ -202,7 +203,7 @@ def main(argv: list[str]) -> int:
     if cfg is None:
         where, sent = "here", None  # no test server configured on this machine
         print(f"verifying {repo.name}: {' '.join(command)}", flush=True)
-        returncode = subprocess.run(runnable(command), cwd=project).returncode
+        returncode = subprocess.run(runnable(command, project), cwd=project).returncode
     else:
         if not reachable(cfg):
             print(f"\nNOT RUN — the test server {cfg['host']} cannot be reached. Tests do not run on this "

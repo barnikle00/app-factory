@@ -11,6 +11,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from _here import patiently  # noqa: E402
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build-loop.py"
 
 # What the agent does for a phase is in plan.json: a list of moves, one per round.
@@ -75,7 +78,7 @@ def start(world: Path, *more: str) -> subprocess.CompletedProcess:
 
 def state(world: Path) -> dict:
     f = world / "app/.git/factory-loop/state.json"
-    return json.loads(f.read_text()) if f.is_file() else {}
+    return json.loads(patiently(f.read_text)) if f.is_file() else {}
 
 
 def finish(world: Path, seconds: float = 40) -> dict:

@@ -200,3 +200,21 @@ def test_a_test_that_holds_the_run_up_is_named(project: Path):
     r = split(project)
     assert r.returncode == 0 and "HEAVY: tests/test_2.py::test_a: 90s, 100% of all the work" in r.stdout, r.stdout
     assert r.stdout.count("HEAVY") == 1
+
+
+@pytest.mark.parametrize(("cores", "memory", "all_of_it", "parts"), [
+    (8, 8, False, 2), (8, 16, False, 4), (4, 16, False, 2), (2, 4, False, 1), (1, 1, False, 1), (16, 64, False, 4),
+    (4, 7.6, True, 4), (2, 64, True, 2),
+])
+def test_a_person_s_own_computer_keeps_room_for_their_work(cores, memory, all_of_it, parts):
+    spec = importlib.util.spec_from_file_location("split_tests", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.room(cores, memory, all_of_it) == parts
+
+
+def test_the_memory_of_this_machine_is_known():
+    spec = importlib.util.spec_from_file_location("split_tests", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert 0.5 < mod.memory_gb() < 100_000

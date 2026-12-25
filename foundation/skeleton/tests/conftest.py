@@ -105,11 +105,13 @@ def on_server(url: str, sql: str) -> None:
 
 
 @pytest.fixture(scope="session")
-def template_name(realdb_url: str) -> str:
+def template_name(realdb_url: str) -> Iterator[str]:
     """A migrated database nobody works in: PostgreSQL copies it for every `fresh_url`."""
-    on_server(realdb_url, "CREATE DATABASE migrated_template")
-    migrate(realdb_url.rsplit("/", 1)[0] + "/migrated_template")
-    return "migrated_template"
+    name = f"template_{uuid.uuid4().hex}"  # its own: on a PostgreSQL that stays, another run may be beside this one
+    on_server(realdb_url, f'CREATE DATABASE "{name}"')
+    migrate(realdb_url.rsplit("/", 1)[0] + f"/{name}")
+    yield name
+    on_server(realdb_url, f'DROP DATABASE "{name}" WITH (FORCE)')
 
 
 @pytest.fixture

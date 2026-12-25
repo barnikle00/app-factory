@@ -111,7 +111,7 @@ def test_the_launcher_refuses_loudly_when_no_python_is_new_enough(tmp_path):
     fake = shim / "python3"
     fake.write_text("#!/bin/sh\nexit 1\n")
     fake.chmod(0o755)
-    launcher = [shell(), str(ROOT / "scripts" / "py"), "-c", "print('ran')"]
+    launcher = [shell(), str(ROOT / "scripts" / "py"), "-c", "import sys; print('ran')"]
     r = subprocess.run(launcher, capture_output=True,
                        text=True, env={"PATH": str(shim)})  # the shim alone: a newer python3 in /usr/bin (any Linux) must not be found
     assert r.returncode == 1 and "did NOT run" in r.stderr and "not a pass" in r.stderr
@@ -127,7 +127,7 @@ def test_session_start_names_a_factory_project_and_stays_silent_elsewhere(tmp_pa
     hit = run_hook(command, {"cwd": str(tmp_path)}, tmp_path)
     assert hit.returncode == 0
     context = json.loads(hit.stdout)["hookSpecificOutput"]["additionalContext"]
-    assert "app" in context and str(ROOT / "scripts" / "verified.py") in context
+    assert "app" in context and (ROOT / "scripts" / "verified.py").as_posix() in context
     miss = run_hook(command, {"cwd": str(tmp_path / "other")}, tmp_path)
     assert miss.returncode == 0 and miss.stdout.strip() == ""
 

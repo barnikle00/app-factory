@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _phases  # noqa: E402
 import busy  # noqa: E402
 from _git import git, git_dir, toplevel, working_tree_id  # noqa: E402
-from _here import WINDOWS  # noqa: E402
+from _here import WINDOWS, patiently  # noqa: E402
 
 # A classifier reviews each action, and what would need a person's permission is refused, not waited for.
 # The task arrives on the agent's standard input: no length limit, no quoting, the same on every system.
@@ -85,7 +85,7 @@ class Loop:
 
     def state(self) -> dict:
         try:
-            return json.loads(self.file.read_text("utf-8"))
+            return json.loads(patiently(lambda: self.file.read_text("utf-8")))
         except (OSError, ValueError):
             return {}
 
@@ -93,7 +93,7 @@ class Loop:
         now = {**self.state(), **changes}
         fresh = self.file.with_suffix(f".{os.getpid()}")
         fresh.write_text(json.dumps(now, indent=1, ensure_ascii=False), "utf-8")
-        fresh.replace(self.file)
+        patiently(lambda: fresh.replace(self.file))
         return now
 
     def log(self, text: str) -> None:

@@ -44,7 +44,7 @@ from _standins import problems as standin_problems  # noqa: E402
 
 MODE_EXIT = 2
 STAMP = "factory-verified"
-VERIFIED = Path(__file__).resolve().parent / "verified.py"
+VERIFIED = (Path(__file__).resolve().parent / "verified.py").as_posix()  # shown to the agent; its shell eats a backslash
 # Where the tests may run (verified.py): with this file present on the machine, only a run on the server counts.
 TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
 CONFIG = Path(__file__).resolve().parent.parent / "foundation" / "tooling" / "ruff.toml"
@@ -133,7 +133,7 @@ def gather(repo: Path, files: list[str], tree_id: Callable[[], str]) -> list[str
                 and not str(stamp.get("where", "")).startswith("server"):
             problems.append(
                 "These tests did not run on the test server, and this laptop is not a test location.\n"
-                f"    Run: {VERIFIED} {repo} -- <the project's verification command>\n"
+                f"    Run: {VERIFIED} {repo.as_posix()} -- <the project's verification command>\n"
                 "    (it sends the run to the server) — then commit straight away.")
         elif not stamp or stamp.get("tree") != tree_id():
             why = ("the tests have never been recorded as passing here" if not stamp else
@@ -142,7 +142,7 @@ def gather(repo: Path, files: list[str], tree_id: Callable[[], str]) -> list[str
             pending = git(repo, "status", "--porcelain").stdout.splitlines()[:8]
             problems.append(
                 "What you are committing is not what the tests last passed on — " + why + ".\n"
-                f"    Run: {VERIFIED} {repo} -- <the project's verification command>\n"
+                f"    Run: {VERIFIED} {repo.as_posix()} -- <the project's verification command>\n"
                 "    then commit straight away, changing nothing in between."
                 + ("\n    Working tree right now:\n      " + "\n      ".join(pending) if pending else ""))
 

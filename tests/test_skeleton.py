@@ -10,26 +10,36 @@ Slow (a virtualenv and a PostgreSQL container), so it runs only when uv and Dock
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from _here import runnable  # noqa: E402
+
 FOUNDATION = Path(__file__).resolve().parent.parent / "foundation"
 KIT = FOUNDATION / "skeleton"
 
+
+def linux_docker() -> bool:
+    """Docker on a Windows build machine may run Windows containers only: no PostgreSQL there."""
+    return shutil.which("docker") is not None and subprocess.run(
+        ["docker", "info", "--format", "{{.OSType}}"], capture_output=True, text=True).stdout.strip() == "linux"
+
+
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None
-    or shutil.which("docker") is None
-    # Docker on a Windows build machine may run Windows containers only: no PostgreSQL there
-    or subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True, text=True).stdout.strip() != "linux",
-    reason="uv and a running Docker (Linux containers) are needed to build and test the kit",
+    or not (os.environ.get("REALDB_ADMIN_URL") or linux_docker()),
+    reason="uv, and a running Docker (Linux containers) or REALDB_ADMIN_URL, are needed to build and test the kit",
 )
 
 
 def sh(cwd: Path, *cmd: str, timeout: int = 600) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(runnable(list(cmd), cwd), cwd=cwd, capture_output=True, text=True, timeout=timeout)
 
 
 def scaffold(tmp_path: Path, profile: str | None) -> Path:

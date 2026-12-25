@@ -7,9 +7,13 @@ import os
 import re
 import shutil
 import subprocess
+import time
+from collections.abc import Callable
 from pathlib import Path, PureWindowsPath
+from typing import TypeVar
 
 WINDOWS = os.name == "nt"
+T = TypeVar("T")
 
 
 def venv_bin(project: Path) -> Path:
@@ -25,14 +29,27 @@ def git_bash() -> str:
     raise FileNotFoundError("Git's bash was not found; install Git for Windows (https://git-scm.com)")
 
 
-def runnable(command: list[str]) -> list[str]:
-    """A project writes its verification command once, the macOS and Linux way; this makes it run here."""
+def patiently(act: Callable[[], T], windows: bool = WINDOWS) -> T:
+    """Read or replace a file two programs share. Windows refuses while the other one has it open: a moment, not a fault."""
+    for _ in range(200 if windows else 0):
+        try:
+            return act()
+        except PermissionError:
+            time.sleep(0.02)
+    return act()
+
+
+def runnable(command: list[str], folder: Path) -> list[str]:
+    """A project writes its verification command once, the macOS and Linux way; this makes it run here, in `folder`."""
     if not WINDOWS:
         return command
     command = windows_paths(command)
     if command[0] == "bash":
         return [git_bash(), *command[1:]]
-    return [shutil.which(command[0]) or command[0], *command[1:]]
+    program = command[0]
+    if "/" in program:  # Windows looks for `.venv/Scripts/python` from here, not from the folder it will run in
+        program = str(folder / program)
+    return [shutil.which(program) or program, *command[1:]]
 
 
 def windows_paths(command: list[str]) -> list[str]:
@@ -47,6 +64,16 @@ def posix_path(path: Path | PureWindowsPath) -> str:
 def local_path(text: str, windows: bool = WINDOWS) -> str:
     """The path a command names, as this machine's programs know it: Git's shell writes C:\\work as /c/work."""
     return re.sub(r"^/([A-Za-z])(?=/|$)", lambda m: m[1].upper() + ":", text) if windows else text
+
+
+def memory_gb() -> float:
+    """All the memory this machine has."""
+    if not WINDOWS:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    import ctypes
+    status = (ctypes.c_ulonglong * 8)(64)  # MEMORYSTATUSEX: its own length first, then the total, …
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(status)
+    return status[1] / 2**30
 
 
 def lock(fd: int, *, wait: bool) -> bool:

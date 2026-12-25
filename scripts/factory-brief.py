@@ -120,15 +120,15 @@ def main() -> int:
     found = sorted({p.parent.name for p in root.glob("*/.factory")} | {p.parent.name for p in root.glob(".factory")})
     if not found:
         return 0
-    context = BRIEF.format(projects=", ".join(found), root=ROOT, where=ON_SERVER if TEST_SERVER.is_file() else "")
+    context = BRIEF.format(projects=", ".join(found), root=ROOT.as_posix(), where=ON_SERVER if TEST_SERVER.is_file() else "")
     busy = busy_under(root)
     if busy:
         context += ("\nBusy in another session right now: " + "; ".join(busy) + ". Do not edit, test-run or "
-                    f"commit there without telling the user first (`{ROOT}/scripts/busy.py`).")
+                    f"commit there without telling the user first (`{ROOT.as_posix()}/scripts/busy.py`).")
     stale = stale_copies(root, found) + stale_verified(root, found)
     if stale:
         context += ("\nOut of date with the factory: " + ", ".join(stale) + " — when you next work in that "
-                    f"project, copy the factory's file over it (`{ROOT}/foundation/tooling/`) and commit it.")
+                    f"project, copy the factory's file over it (`{ROOT.as_posix()}/foundation/tooling/`) and commit it.")
     loose = unlocked(root, found)
     if loose:
         context += ("\nNo git-level commit lock in " + ", ".join(loose) + ". A commit there is checked only when "

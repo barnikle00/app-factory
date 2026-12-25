@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 45
     env:
       PYTHONUTF8: "1"
+      FACTORY_TEST_MACHINE: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -20,4 +21,12 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -q pytest hypothesis jinja2 ruff playwright httpx uv
       - run: python -m playwright install --with-deps chromium
+      - name: a PostgreSQL without Docker (GitHub's Windows machine has no Linux containers)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $s = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -Name $s.Name -StartupType Manual
+          Start-Service -Name $s.Name
+          "REALDB_ADMIN_URL=postgresql://postgres:root@127.0.0.1:5432/postgres" >> $env:GITHUB_ENV
       - run: python scripts/split-tests.py --in tests
