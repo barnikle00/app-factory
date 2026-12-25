@@ -50,6 +50,7 @@ language, its text helpers, its dependencies. The core table above stays languag
 
 | Job | Pick | Checked | Why this one | Not |
 |---|---|---|---|---|
+| Time zones on Windows | `tzdata` | 2026.6 · 2026-10-28 | Python's own; macOS and Linux carry the zones, Windows does not | |
 | Jalali dates, server | `jdatetime` | 6.1.0 · 2026-08-10 | Persian profile; proven on an earlier project | a fifth hand-written converter |
 | Jalali date picker, browser | JalaliDatePicker (`@majidh1/jalalidatepicker`) | 1.0.0 · 2026-07-07 | No dependencies; works on a plain `<input data-jdp>`, so a form still submits without JavaScript | jQuery pickers (no longer maintained) |
 

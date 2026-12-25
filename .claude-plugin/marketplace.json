@@ -9,7 +9,7 @@
       "name": "app-factory",
       "source": "./",
       "description": "Design interview → locked design → architecture and enforced decisions → phased spec → unattended phase runs behind gates → final check against the design.",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "category": "development"
     }
   ]

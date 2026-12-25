@@ -18,7 +18,8 @@ Not sure what you have? Install the plugin (next step), start Claude Code, and s
 
 ## 2. Install
 
-In Claude Code:
+The easy way: give <https://github.com/barnikle00/app-factory> to Claude Code and say *"I want to build an app with this"*. Or
+by hand, in Claude Code:
 
 ```text
 /plugin marketplace add barnikle00/app-factory

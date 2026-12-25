@@ -157,7 +157,9 @@ def test_a_real_run_is_never_made_and_what_needs_it_waits(world):
 def test_stop_ends_after_the_phase_and_stop_now_ends_the_agent_too(world):
     moves(world, p01=["sleep"])
     start(world)
-    time.sleep(1)
+    end = time.monotonic() + 30
+    while state(world).get("begun") != 1 and time.monotonic() < end:  # a slow machine needs more than a moment to begin
+        time.sleep(0.05)
     (world / "app/half.py").write_text("half made\n")
     began = time.monotonic()
     loop(world, "stop", "--now")

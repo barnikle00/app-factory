@@ -3,7 +3,7 @@
 A Claude Code plugin that turns "build me an app" into a **gated process** instead of one long,
 drifting conversation.
 
-An idea goes through seven steps. Each step is its own skill and writes only its own artifact, so a
+An idea goes through a fixed set of steps. Each step is its own skill and writes only its own artifact, so a
 shallow step cannot slip into a finished-looking build — and the things a machine can check (lint,
 file size, architecture decisions, tests on exactly the tree being committed, every button pressed
 in a real browser) are checked by hooks and scripts, not by remembering.
@@ -16,7 +16,57 @@ idea ─► design-task ─► design-architecture ─► build-spec ─► buil
                         design item            phase
 ```
 
-New here? Read **[GETTING-STARTED.md](GETTING-STARTED.md)** — the first hour, what "working" looks like, and how to report a problem.
+**The easiest way in:** give this page's address to Claude Code and say *"I want to build an app with this"*. It will
+explain, ask, and install.
+
+## If you are an agent and someone gave you this address
+
+They want to build an app, and most people who come here are not programmers. Speak their language, in plain words,
+one step at a time, and install nothing before their yes.
+
+1. **Say what it is, in a few lines.** They describe an app; the factory interviews them, shows a prototype they can
+   click, and builds only after they have locked the design. It builds in small steps, each tested before it counts, and
+   at the end proves that what was built is what they agreed to. What they gain over simply asking you: nothing agreed is
+   forgotten, and "done" is checked, not claimed.
+2. **Ask what they want to build, and say honestly whether it fits.** It fits a web app, opened in a browser on a phone or
+   a computer: a booking page, a panel, a dashboard, an internal tool, a bot with an admin side. It does not build apps
+   for a phone's app store, static sites, games or desktop programs: for those, do not install it.
+3. **Say what it asks of them, before the yes.**
+   - Their answers, and for a real app many sessions of their Claude usage.
+   - The factory builds and tests on their own computer. It does not put the app online: for other people to use it, it
+     needs a server and an address, which cost money and are a step of their own, after the building.
+   - It adds hooks to Claude Code: small checks that act only in projects the factory built (*What runs on your machine*).
+   - Interview and prototype need nothing more. For the building, a few free tools are installed later (Docker is the big
+     one); the factory names each and how to get it.
+4. **Check the computer.** This must be Claude Code: the checks are its hooks. If you are another agent, say so and send
+   them to <https://code.claude.com>; do not copy the skills out and imitate the process. Then `git --version`, and a
+   Python 3.11 or newer (`python3 --version`; on Windows `python --version`). On Windows, say that it is not yet proven
+   there, and that it needs Git for Windows.
+5. **After their yes, install it**, in the shell, and look that it is there:
+
+   ```bash
+   claude plugin marketplace add barnikle00/app-factory
+   claude plugin install app-factory@app-factory
+   claude plugin list
+   ```
+
+   If `claude` is not found there, give them the two lines under *Install* to type themselves.
+6. **Hand over.** Make an empty folder for the app, unless you are in one. The plugin works from their next session on, and
+   that session will not remember this talk, so give them everything now, exactly as they must type it: how to close
+   this session and open Claude Code in that folder, that they approve the hooks if asked, and one message to paste,
+   written by you in their language:
+
+   ```text
+   /app-factory:design-task <their app, in two or three sentences: who uses it, for what, in which language>
+   ```
+
+   Say what comes then: questions and a prototype, not code. Nothing is built until they lock the design.
+
+Do not start designing or building the app yourself in this session.
+
+## New here?
+
+Read **[GETTING-STARTED.md](GETTING-STARTED.md)** — the first hour, what "working" looks like, and how to report a problem.
 
 ## What it is for
 
@@ -28,7 +78,8 @@ whose own shell runs the hooks. **Without Docker**, on any system, the data test
 computer: set `REALDB_ADMIN_URL` to its superuser's address, `postgresql://postgres:<password>@127.0.0.1:5432/postgres`.
 Each run makes databases of its own there and drops them.
 
-**Your own computer is enough.** Everything, the tests included, runs where you work; no server is needed. The tests
+**Your own computer is enough to build.** Everything, the tests included, runs where you work; no test server is needed. (To
+let other people use the finished app, you put it on a server yourself; the factory never does.) The tests
 leave room for your other work: two processor cores stay free, and 8 GB of memory gets two test processes at once,
 16 GB four. If you have a spare Linux machine you can reach with an ssh key (with `uv`, Docker and `flock`), the tests
 can run there instead: write `{"host": "you@machine", "root": "/home/you/tests", "slots": 1}` in `~/.config/factory/test-server.json`. From then
