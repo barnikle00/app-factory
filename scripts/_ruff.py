@@ -15,6 +15,7 @@ from pathlib import Path
 
 CANDIDATES = (
     Path.home() / ".local" / "bin" / "ruff",
+    Path.home() / ".local" / "bin" / "ruff.exe",
     Path("/opt/homebrew/bin/ruff"),
     Path("/usr/local/bin/ruff"),
     Path.home() / ".local" / "share" / "uv" / "tools" / "ruff" / "bin" / "ruff",

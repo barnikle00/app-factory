@@ -23,7 +23,7 @@ from app.core.logging import configure_logging
 from app.core.metrics import PROCESS_UP
 from app.core.text import DS_OPTIONS, template_filters
 from app.db.session import create_engine, create_session_factory
-from app.web import health, pages
+from app.web import colleagues, health, pages
 
 HERE = Path(__file__).parent
 
@@ -67,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_exception_handler(SignInRequired, to_sign_in)  # type: ignore[arg-type]
     application.include_router(health.router)
     application.include_router(pages.router)
+    application.include_router(colleagues.router)
     return application
 
 

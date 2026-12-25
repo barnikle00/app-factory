@@ -70,6 +70,8 @@ Before the first phase, state back to the user in three lines and get the user's
   per review finding, an obvious dependency install. Then work to the cap; stop early only on a real
   gate (red test, deploy/push, a real account, a direction-changing ambiguity) — a run that ends
   early with a to-do list defeats the point of running unattended.
+- **One at a time, or two side by side** — only when `phase-plan.py` shows a wave of two. Two finish sooner
+  and use the limit faster; one is the default.
 - **The gates** — repeat that a red test stops the run, and that nothing will be deployed,
   pushed, or run against production.
 
@@ -292,7 +294,8 @@ project — and it is the cheapest place this drift will ever be caught.
 **Say where you are working.** At the start of the run, `${CLAUDE_PLUGIN_ROOT}/scripts/busy.py claim
 <project> "run-phases <first>-<last>"`; at every stop, `busy.py release <project>`. Every other
 session's start brief then names the project as busy. If the brief at *your* start names this
-project as busy, another session is in it — tell the user and do not start.
+project as busy, another session is in it — tell the user and do not start. One exception: the user asked
+you to go on with a run that died, and the claim is that run's own; claim it again.
 
 **The review runs on every phase that is committed, the last one of a run included.** One app's
 phase was committed unreviewed because the run's cap was used up; the cap counts builder attempts,
@@ -437,12 +440,16 @@ updating it is exactly the case where it lies.
 
 1. Read the `## Resume` block of `PROGRESS.md` (an older project: `STATE.md`) — which phase was about to
    start.
-2. `git log` and `git status` — which phases actually committed, and whether the tree is dirty.
+2. `git log`, `git status` and `git worktree list` — which phases actually committed, whether the tree is
+   dirty, and whether copies of phases built side by side are still there.
 3. **Re-run the verification command.** This, not the register, is what tells you the code is
    really green.
 4. If a phase is half-built (dirty tree, no commit): show the user the diff and ask whether to
    finish it or discard it. **Never discard uncommitted work on your own**, and never assume it
    was finished.
+   A copy `<project>-phase-NN` is different: the user's tree is untouched, so go on in it without asking. Do
+   not open it again. A fresh builder gets the phase's brief and the copy as it is, to finish it; that is not
+   the phase's retry, unless the dead run's note says the retry was already used.
 5. Restart from the first phase that is not both committed and green.
 
 ## Speaking to the user during a run
@@ -452,11 +459,29 @@ between-phase line and the final report follow the plain-language rule in `facto
 **the plain sentence first, the evidence second, the technical detail only if they ask.** "Phase 42 is done and nothing else broke" is the report; the suite names and the
 migration number belong underneath it, not in front of it.
 
-## Not in scope (deliberately, for now)
+## Two phases side by side — when the user picked it at launch
 
-**Parallel phases.** Running several phases at once is a separate, later capability, and it is
-not free: a project with sequential migration numbers has a global serializer (two parallel
-phases both take the next migration number and collide), and most phases genuinely depend on
-the one before. When it is built it will need a conflict analysis (file overlap + migration
-need) producing waves, each wave on its own git worktree, merged and fully re-tested between
-waves. Do not improvise it inside this skill.
+Building is parallel; **landing is one at a time**. The phases that may go together are not a judgement:
+
+    ${CLAUDE_PLUGIN_ROOT}/scripts/phase-plan.py <project> [--held …]
+
+It reads each prompt's `<plan>` block and never puts together two phases that need each other, change the
+same file, or both add a migration. A project without the blocks gets waves of one. The `## Resume` note
+written before a wave names both phases and their copies. Give every command the project's full path and run it
+from outside the copies: `close` deletes the folder. Then, per wave:
+
+1. `${CLAUDE_PLUGIN_ROOT}/scripts/phase-tree.py open <project> <NN>` for each phase: a copy of its own beside the
+   project. Brief each builder (step 2) with **its copy** as the project folder, and one more limit: *"Another
+   phase is being built beside you. Work only in this folder. Write no line in `PROGRESS.md`, `TRACE.md` or
+   `ARCHITECTURE.md`; return what should be written there."* Start the builders together.
+2. The quick check and the reviews (steps 3–3d) run in each copy, as each builder returns. A retry stays in its copy.
+3. **Land the lowest number first:** `phase-tree.py land <project> <NN>` puts the whole change on the project. You, and
+   only you, do its paperwork there (step 4), then the full suite on the landed result and the commit (step 5), then
+   `phase-tree.py close <project> <NN>`.
+4. Land the next one on top of that commit, the same way. Its full suite now covers both together.
+   *It does not fit* → give its builder the names of the files and the landed commit, to bring its copy up to date;
+   then quick check, a review of what changed, and land again. That is its one retry.
+5. A phase that ends `partial` or `blocked` does not hold back the one beside it. Its copy stays, uncommitted, and
+   the run stops after the wave. **Never remove a copy whose work has not landed.**
+
+Two at a time is the ceiling: two builders use the limit twice as fast and share the machine that runs the tests.

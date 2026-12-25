@@ -48,7 +48,7 @@ def lines_at_head(f: Path) -> int:
             ["git", "-C", str(f.parent), "rev-parse", "--show-toplevel"],
             capture_output=True, text=True, check=True,
         ).stdout.strip()
-        rel = f.resolve().relative_to(Path(root).resolve())
+        rel = f.resolve().relative_to(Path(root).resolve()).as_posix()
         blob = subprocess.run(
             ["git", "-C", root, "show", f"HEAD:{rel}"],
             capture_output=True, text=True,

@@ -47,6 +47,9 @@ constraints, examples where they steer, success criteria, guardrails, verificati
 chose, is the project fully specified *for that kind of work*? Bring your own domain knowledge
 — what does this kind of build always need that this review doesn't mention?
 
+For an app, the eight angles of `design-task` are part of this axis: each is answered, "not needed", or "later"
+with its cost said. An angle with no line in the review is a gap, not a no.
+
 **On any gap (either axis): never fill it from imagination.** Either
 - ask the user a **narrow** completion question to close it (build-spec may ask targeted
   questions — it does **not** run the full interview), or
@@ -80,57 +83,16 @@ This is the only moment the foundation can arrive — a hook that enforces decis
 received enforces nothing.
 
 ```bash
-P=<project>          # an empty folder, or one holding only the design pack
-NAME=<project>
-
-# 0. The marker. Every factory hook and skill checks for this file, and does nothing in a
-#    project that lacks it. Write it first, so the hooks are on for every file that follows.
-mkdir -p $P && printf 'factory project — scaffolded %s from the app-factory plugin\n' "$(date +%F)" > $P/.factory
-
-# 1. The starter kit: settings, database, sign-in, health, jobs, the outside-write guard, the
-#    container, and a green test suite — what the first factory app spent its first three phases on.
-rsync -a --exclude README.md --exclude .venv --exclude __pycache__ ${CLAUDE_PLUGIN_ROOT}/foundation/skeleton/ $P/
-grep -rl factory-app $P --include='*.toml' --include='*.yml' --include='*.py' | xargs perl -pi -e "s/factory-app/$NAME/g"
-cp ${CLAUDE_PLUGIN_ROOT}/foundation/tooling/realdb.py $P/tests/realdb.py
-
-# 1b. The commit lock run by git itself, so a commit made outside Claude Code (Codex, another tool,
-#     a terminal) is checked too. A project that will also be built in cloud sessions keeps its own
-#     copy of the factory's scripts and githooks (factory/githooks) and sets the path in its cloud
-#     setup: a cloud thread runs no Claude Code hooks at all, so git's hook is the only lock there.
-git -C $P init -q 2>/dev/null; git -C $P config core.hooksPath "${CLAUDE_PLUGIN_ROOT}/githooks"
-
-# 1c. A language profile — only when the design says the app is in that language (today:
-#     persian; leave PROFILE empty for English / left-to-right). It replaces the pages, the text
-#     helpers and the sample tests, and adds its own dependency lines. Read its README first.
-#     --checksum matters: in a fresh clone every file has the same timestamp, and rsync's default
-#     size-and-time shortcut would skip an overlay file whose size happens to equal the kit's.
-PROFILE=${PROFILE:-}
-if [ -n "$PROFILE" ]; then
-  rsync -a --checksum --exclude README.md --exclude requirements.add.txt --exclude adr \
-        ${CLAUDE_PLUGIN_ROOT}/foundation/profiles/$PROFILE/ $P/
-  cat ${CLAUDE_PLUGIN_ROOT}/foundation/profiles/$PROFILE/requirements.add.txt >> $P/requirements.txt
-fi
-
-# 2. The founding decisions (0001–0010). The project numbers its own from 0100.
-mkdir -p $P/adr && cp ${CLAUDE_PLUGIN_ROOT}/foundation/adr/0*.md ${CLAUDE_PLUGIN_ROOT}/foundation/adr/TEMPLATE.md $P/adr/
-
-# 3. The generic design system (its example brands are `slate` and `forest`; the project writes its
-#    own brand file) — ONLY when the design names no prototype of its own. A project
-#    whose DESIGN-V1.md names a reference prototype carries that look into its own design layer
-#    (ARCHITECTURE.md → Frontend source). On the first factory app the owner compared the generic
-#    base with the app's own prototype on the same screen and chose the prototype.
-if ! grep -q 'prototype/' $P/DESIGN-V1.md 2>/dev/null; then
-  mkdir -p $P/app/web/static/ds
-  cp ${CLAUDE_PLUGIN_ROOT}/foundation/design/core.css ${CLAUDE_PLUGIN_ROOT}/foundation/design/brand-*.css \
-     ${CLAUDE_PLUGIN_ROOT}/foundation/design/ds.js ${CLAUDE_PLUGIN_ROOT}/foundation/design/fonts.css $P/app/web/static/ds/
-  cp ${CLAUDE_PLUGIN_ROOT}/foundation/design/ds.py ${CLAUDE_PLUGIN_ROOT}/foundation/design/ds_dev.py $P/app/
-  cp ${CLAUDE_PLUGIN_ROOT}/foundation/design/templates/*.html $P/app/web/templates/
-fi
-
-# 4. Prove it arrived: its own suite, on a real database, before a line of the app is written.
-cd $P && uv venv -q -p 3.11 .venv && uv pip install -q -p .venv/bin/python -r requirements-dev.txt \
-  && .venv/bin/python -m pytest -q && .venv/bin/ruff check . && .venv/bin/pyrefly check
+# an empty folder, or one holding only the design; --profile persian when the design says the app is Persian
+${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.py <project> --name <project>
 ```
+
+It writes the `.factory` marker, copies the kit under the app's name, wires the commit lock into git itself,
+puts a language profile over it (read that profile's README first), copies the founding decisions
+(0001–0010; the project numbers its own from 0100), and adds the generic design system **only when
+`DESIGN-V1.md` names no prototype of its own** (an app with one carries that look into its own design layer:
+`ARCHITECTURE.md → Frontend source`). Then it builds the environment and runs the kit's own suite on a real
+database. It must end with *"its own suite is green"*: anything else is fixed before a line of the app is written.
 
 **The phases start from the kit, they do not rebuild it.** Do not spec settings, the engine, sign-in,
 roles, health, the jobs loop or the outside-write guard as phases — they exist and are tested. A
@@ -253,6 +215,20 @@ for that phase — not all of it; a kitchen-sink prompt wastes tokens and dilute
   approval before deploying or going live — do not deploy on your own, even to finish the
   phase. State what will change, what it could affect, and how to roll back, then wait."*
   (The deploy rule in `factory-guide`: *always get approval first*.)
+- **What the phase needs and touches — every app.** Near the top of each prompt, exactly this block, from which
+  `phase-plan.py` decides what can be built side by side and what can go on while a question waits:
+
+      <plan>
+      depends on: 03, 05            (phases whose code it builds on, or: none)
+      changes: app/services/sale.py, app/web/templates/sale/, tests/test_sale.py
+      adds to: app/web/app.py, app/core/config.py     (shared files that only get a line; or: none)
+      migration: yes                (or: no)
+      </plan>
+
+  `depends on` is what the phase truly rests on, not "everything before it": an honest `none` is what lets a
+  run go on. A phase that needs what the real run will show depends on the real-run phase. When unsure whether
+  two phases touch the same file, name the folder. Order the phases so that independent parts of the app
+  (two screens on data that already exists) sit beside each other, not in one long chain.
 - **Terse.** No fluff. Dial back `CRITICAL`/`MUST` (current models over-trigger). No prefill.
 - **Multi-window builds:** instruct state tracking (`PROGRESS.md`, `tests.json`, git) and
   incremental progress.
@@ -316,6 +292,8 @@ silently on a project that never received the decisions.
 When `TRACE.md` exists, `${CLAUDE_PLUGIN_ROOT}/scripts/trace-check.py <project> --stage spec` must be green: every row
 has a phase, every phase exists in `PROGRESS.md`, and one phase is marked `real run`. A row with no phase is a design item nobody
 is going to build.
+
+For an app, `${CLAUDE_PLUGIN_ROOT}/scripts/phase-plan.py <project> --check` must be green too.
 
 Tell the user: open a fresh session in the project's folder and say either **"start project `<name>`"** for a
 single supervised phase, or **"run phases for `<name>`"** to let it build several back to back

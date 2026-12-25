@@ -183,7 +183,7 @@ def main() -> int:
         return 0  # project has no ADRs yet — nothing to enforce
     root = adr_dir.parent
     try:
-        rel = str(f.resolve().relative_to(root))
+        rel = f.resolve().relative_to(root).as_posix()
     except ValueError:
         return 0
 

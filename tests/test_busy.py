@@ -45,3 +45,12 @@ def test_a_claim_left_by_a_dead_session_stops_counting(tmp_path):
     app = project(tmp_path, "shop")
     (app / ".git" / "factory-busy").write_text(json.dumps({"what": "old run", "since": time.time() - 9 * 3600}))
     assert "Busy in another session" not in brief(tmp_path)
+
+
+def test_a_phase_built_in_a_copy_marks_its_project(tmp_path):
+    p = project(tmp_path, "shop")
+    git = ["git", "-C", str(p), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
+    subprocess.run([*git, "worktree", "add", "-q", "--detach", str(tmp_path / "shop-phase-07")], check=True)
+    assert busy("claim", str(tmp_path / "shop-phase-07"), "phase 07").returncode == 0
+    assert "phase 07" in busy("status", str(p)).stdout

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOKS = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
 SKILLS = sorted(p.parent for p in (ROOT / "skills").glob("*/SKILL.md"))
 EXPECTED_SKILLS = {"factory-guide", "design-task", "design-architecture", "build-spec",
-                   "run-phases", "final-check", "design-system", "handover"}
+                   "run-phases", "final-check", "design-system", "handover", "build-loop"}
 
 
 def commands(event: str) -> list[str]:
@@ -63,6 +63,16 @@ def test_every_plugin_path_a_skill_names_exists(skill):
             assert list(ROOT.glob(rel)), f"{skill.name} names {rel}, which matches nothing"
         else:
             assert (ROOT / rel).exists(), f"{skill.name} names {rel}, which does not exist"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such permission; there a script runs through the launcher")
+def test_every_script_a_skill_runs_directly_may_be_run():
+    """A skill writes `${CLAUDE_PLUGIN_ROOT}/scripts/x.py …` as a command: without the permission the step dies."""
+    for skill in SKILLS:
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        for name in sorted(set(re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/(scripts/[\w-]+(?:\.py)?)", text))):
+            script = ROOT / name
+            assert os.access(script, os.X_OK) or name.startswith("scripts/_"), f"{skill.name} runs {name}: chmod +x"
 
 
 def test_no_skill_leaks_the_owners_workspace():

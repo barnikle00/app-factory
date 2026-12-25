@@ -30,6 +30,7 @@ build. Machines check what machines can check; the user decides everything else.
 | 2 Architecture | `design-architecture` | "design the architecture" | `ARCHITECTURE.md`, `adr/`, `TRACE.md` | the user's go on the shape |
 | 3 Spec | `build-spec` | "build the spec for X" | the scaffold + `.factory`, `SPEC.md`, `_prompts/`, `PROGRESS.md` | — (it never builds) |
 | 4 Build | supervised, or `run-phases` | "start project X" / "run phases" | code, tests, the register, one report | each phase (supervised) or a red gate (unattended) |
+| 4b Build, without stopping | `build-loop` | "build loop", "keep building until it is done" | the same, one fresh agent per phase, through usage limits | only what needs the user; **off unless they turn it on** |
 | 5 Final check | `final-check` | "final check" | a fix phase, the verdict page | the user reading the verdict |
 | 6 Handover | `handover` | "handover X", "make X usable" | the go-live booklet, preview for outside writes | the user doing their real tasks on the live app |
 | — Screens | `design-system` | (used while writing templates) | templates, CSS | — |
@@ -43,8 +44,13 @@ mode, then `build-spec`.
 
 It builds **server-rendered web apps in Python** (FastAPI, PostgreSQL, Jinja templates, a small
 amount of JavaScript): panels, dashboards, internal tools, bots with an admin side. The starter kit,
-the stack list, the decision records and the hooks assume that. It runs on **macOS or Linux**
-(bash, rsync, git, Python 3.11+; Docker for the real-database tests).
+the stack list, the decision records and the hooks assume that. It runs on **macOS and Linux**
+(git, Python 3.11+; Docker for the real-database tests). **Windows is prepared, not yet proven**: say so to a user on it, and
+run the doctor first. It needs Git for Windows, whose bash runs the hooks.
+
+**On Windows** two things read differently in every skill and prompt: a script is run through the launcher,
+`"${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py" …`, and a project's own programs are in
+`.venv/Scripts/`. Still write `.venv/bin/` in `ARCHITECTURE.md` and the prompts: `verified.py` translates it.
 
 For anything else — a mobile app, a static site, a game, a CLI, an app in another language — the
 design half still works (`design-task`, `design-architecture` for the decisions and the trace,
@@ -69,7 +75,7 @@ drops, and no `STAND-IN(phase NN)` outlives phase NN. `build-spec` also wires th
 itself, so a commit made from a terminal or another tool is checked too. A few shell commands that
 reach into other sessions' work (mass container removal, `pkill`, formatting a whole folder) are
 refused. At session start, a short brief names the
-factory projects and these gates. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py` once on a
+factory projects and these gates. Run `${CLAUDE_PLUGIN_ROOT}/scripts/py ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py` once on a
 new machine: it lists what is missing (ruff, uv, Docker, playwright) and how to install it.
 
 ## Finding the plugin's own files
@@ -132,7 +138,9 @@ it from its `_prompts/NN-*.md`, run the project's verification command, check th
 criteria, update `PROGRESS.md`, report in plain language — then **stop** and wait for
 the user's approval before the next phase. A phase finishing is a checkpoint, not a green light.
 When the phases ahead are well specified and the user wants less supervision, `run-phases` does the
-same with mechanical gates instead of a human stop.
+same with mechanical gates instead of a human stop, up to its cap; two phases that touch different files can
+be built side by side there. `build-loop` goes on until nothing is left that can be built without the user:
+it is a separate skill, and only the user turns it on.
 
 Keep the `## Resume` block at the top of `PROGRESS.md` current at checkpoints (which phase, which commit, what is next) so a fresh session
 can resume from evidence: `git log`, `git status`, and the verification command — not from memory.

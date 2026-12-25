@@ -24,14 +24,19 @@ from app.db.session import create_engine, create_session_factory, session_scope
 
 async def make_owner(session: AsyncSession, auth: AuthSettings, *, name: str, reset: bool) -> str:
     """The new password, or a sentence saying why nothing was done."""
-    owner = (await session.scalars(select(Colleague).where(Colleague.role == Role.OWNER))).first()
-    if owner is not None and not reset:
-        return f"An owner already exists ({owner.name}). Use --reset to give them a new password."
+    name = normalize_digits(name)
+    found = await session.scalars(select(Colleague).where(Colleague.role == Role.OWNER))
+    owners = {o.name: o for o in found}
+    if owners and not reset:
+        return f"An owner already exists ({', '.join(owners)}). Use --reset for a new password."
+    if owners and name not in owners:
+        return f"No owner is called {name}. The owners are: {', '.join(owners)}."
+    owner = owners.get(name)
     password = new_initial_password(auth)
     if owner is None:
         session.add(
             Colleague(
-                name=normalize_digits(name),
+                name=name,
                 role=Role.OWNER,
                 active=True,
                 password_hash=hash_password(auth, password),

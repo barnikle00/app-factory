@@ -5,7 +5,8 @@ and tell us when it is not.
 
 ## 1. What you need
 
-- **macOS or Linux**, with `git`, `bash`, `rsync` and **Python 3.11 or newer**.
+- **macOS or Linux**, with `git` and **Python 3.11 or newer**. Windows is prepared but not yet proven: there, also
+  install [Git for Windows](https://git-scm.com), whose shell runs the factory's hooks.
 - **Claude Code** (the plugin runs inside it).
 - For building (not for the design steps): `ruff`, `uv`, **Docker** (running), and `playwright`.
   You can start the design interview without them and install them when you reach the build.

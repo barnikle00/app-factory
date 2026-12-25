@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Colleagues{% endblock %}
+{% block content %}
+<h1>Colleagues</h1>
+{% if wrong %}<p class="error" role="alert">
+  {% if wrong == "name" %}A name is needed, up to 80 letters.
+  {% elif wrong == "role" %}Choose a role.
+  {% elif wrong == "taken" %}Someone already has this name.
+  {% elif wrong == "last_owner" %}This is the only owner who can sign in. Make someone else an owner first.
+  {% endif %}</p>{% endif %}
+{% if new_password %}<p role="status">New password for {{ new_for }}. It is shown only now; write it down before leaving this page: <strong dir="ltr">{{ new_password }}</strong></p>{% endif %}
+{% for c in colleagues %}
+<div class="row">
+  <form method="post" action="/colleagues/{{ c.id }}">
+    <label>Name <input name="name" value="{{ c.name }}" maxlength="80" required></label>
+    <label>Role
+      <select name="role">
+        <option value="owner" {{ "selected" if c.role == "owner" else "" }}>Owner</option>
+        <option value="manager" {{ "selected" if c.role == "manager" else "" }}>Manager</option>
+        <option value="viewer" {{ "selected" if c.role == "viewer" else "" }}>Viewer</option>
+      </select></label>
+    <label><input type="checkbox" name="active" value="1" {{ "checked" if c.active else "" }}> Can sign in</label>
+    <button type="submit">Save</button>
+  </form>
+  <form method="post" action="/colleagues/{{ c.id }}/password"><button type="submit">New password</button></form>
+  <a href="/colleagues/{{ c.id }}/delete">Delete</a>
+</div>
+{% endfor %}
+<h2>Add a colleague</h2>
+<form method="post" action="/colleagues">
+  <label>Name <input name="name" maxlength="80" required></label>
+  <label>Role
+    <select name="role">
+    <option value="owner">Owner</option>
+    <option value="manager">Manager</option>
+    <option value="viewer" selected>Viewer</option>
+    </select></label>
+  <button type="submit">Add</button>
+</form>
+{% endblock %}

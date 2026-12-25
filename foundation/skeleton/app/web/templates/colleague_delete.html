@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Delete{% endblock %}
+{% block content %}
+<h1>Delete {{ colleague.name }}?</h1>
+<p>They are signed out and can no longer sign in. What they did in the app stays. This cannot be undone; to stop them for a while, clear «Can sign in» instead.</p>
+<form method="post" action="/colleagues/{{ colleague.id }}/delete"><button type="submit">Delete</button></form>
+<a href="/colleagues">Back</a>
+{% endblock %}

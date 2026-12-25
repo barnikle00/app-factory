@@ -22,8 +22,9 @@ KIT = FOUNDATION / "skeleton"
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None
     or shutil.which("docker") is None
-    or subprocess.run(["docker", "info"], capture_output=True).returncode != 0,
-    reason="uv and a running Docker are needed to build and test the kit",
+    # Docker on a Windows build machine may run Windows containers only: no PostgreSQL there
+    or subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True, text=True).stdout.strip() != "linux",
+    reason="uv and a running Docker (Linux containers) are needed to build and test the kit",
 )
 
 

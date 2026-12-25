@@ -37,11 +37,14 @@ class JobRun(Base):
     last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+COLLEAGUE_NAME_MAX_CHARS = 80
+
+
 class Colleague(Base):
     __tablename__ = "colleague"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    name: Mapped[str] = mapped_column(String(80), unique=True)
+    name: Mapped[str] = mapped_column(String(COLLEAGUE_NAME_MAX_CHARS), unique=True)
     role: Mapped[str] = mapped_column(String(16))
     password_hash: Mapped[str] = mapped_column(String(255))
     password_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

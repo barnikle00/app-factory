@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import contextlib
 import datetime as _dt
-import fcntl
 import json
 import os
 import re
@@ -51,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import git, git_dir, toplevel, working_tree_id  # noqa: E402
+from _here import lock, posix_path, runnable  # noqa: E402
 
 STAMP = "factory-verified"
 CONFIG = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
@@ -111,7 +111,7 @@ def files_to_send(folder: Path) -> list[Path]:
     repo = toplevel(folder)
     if repo is None:
         return []
-    rel = os.path.relpath(folder, repo)
+    rel = Path(os.path.relpath(folder, repo)).as_posix()
     spec = [] if rel == "." else ["--", rel]
     listed = git(repo, "ls-files", "-z", "-co", "--exclude-standard", *spec).stdout.split("\0")
     deleted = set(git(repo, "ls-files", "-z", "-d", *spec).stdout.split("\0"))
@@ -119,7 +119,7 @@ def files_to_send(folder: Path) -> list[Path]:
 
 
 def remote_path(root: str, local: Path) -> str:
-    return root.rstrip("/") + str(local)
+    return root.rstrip("/") + posix_path(local)
 
 
 def remote_command(cfg: dict, repo: Path, project: Path, command: list[str]) -> list[str]:
@@ -143,15 +143,15 @@ def held(path: Path, name: str, waiting: str) -> Iterator[None]:
     """An exclusive lock on `path`; the OS releases it if this process dies, so it never sticks."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            holder = os.pread(fd, 300, 0).decode(errors="replace").strip() or "another session"
+        if not lock(fd, wait=False):
+            os.lseek(fd, 0, os.SEEK_SET)
+            holder = os.read(fd, 300).decode(errors="replace").strip() or "another session"
             print(f"{waiting} — {holder} is testing now. This run starts when it ends; if your tool call "
                   f"has a time limit, run this command in the background.", flush=True)
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            lock(fd, wait=True)
         os.ftruncate(fd, 0)
-        os.pwrite(fd, f"{name} (since {_dt.datetime.now():%H:%M})".encode(), 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.write(fd, f"{name} (since {_dt.datetime.now():%H:%M})".encode())
         yield
     finally:
         os.close(fd)
@@ -202,7 +202,7 @@ def main(argv: list[str]) -> int:
     if cfg is None:
         where, sent = "here", None  # no test server configured on this machine
         print(f"verifying {repo.name}: {' '.join(command)}", flush=True)
-        returncode = subprocess.run(command, cwd=project).returncode
+        returncode = subprocess.run(runnable(command), cwd=project).returncode
     else:
         if not reachable(cfg):
             print(f"\nNOT RUN — the test server {cfg['host']} cannot be reached. Tests do not run on this "

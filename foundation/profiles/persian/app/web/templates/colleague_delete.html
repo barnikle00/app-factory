@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}حذف{% endblock %}
+{% block content %}
+<h1>{{ colleague.name }} حذف شود؟</h1>
+<p>از همه‌جا خارج می‌شود و دیگر نمی‌تواند وارد شود. کارهایی که در اپ کرده می‌ماند. این کار برگشت ندارد؛ برای توقف موقت، «اجازهٔ ورود» را بردارید.</p>
+<form method="post" action="/colleagues/{{ colleague.id }}/delete"><button type="submit">حذف کن</button></form>
+<a href="/colleagues">برگشت</a>
+{% endblock %}

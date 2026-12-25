@@ -22,8 +22,10 @@ New here? Read **[GETTING-STARTED.md](GETTING-STARTED.md)** — the first hour, 
 
 Server-rendered **web apps in Python** — FastAPI, PostgreSQL, Jinja templates: panels, dashboards,
 internal tools, bots with an admin side. The starter kit, the library list, the decision records and
-the hooks all assume that. It runs on **macOS or Linux** (bash, rsync, git, Python 3.11+; Docker for
-the real-database tests).
+the hooks all assume that. It runs on **macOS and Linux** (git, Python 3.11+; Docker for
+the real-database tests). **Windows is prepared but not yet proven on a real machine**: it needs Git for Windows,
+whose own shell runs the hooks, and a PostgreSQL for the data tests (Docker Desktop, or one you point
+`REALDB_ADMIN_URL` at).
 
 For another kind of project (a mobile app, a static site, a CLI) the design half still helps —
 interview, architecture decisions, trace, spec — but there is no starter kit and the Python gates do
@@ -52,7 +54,8 @@ Start in an empty folder and say:
 | "design this: …" | `design-task` | an interview that pins every vague word to an example, a clickable prototype you comment on, then a locked design |
 | "design the architecture" | `design-architecture` | `ARCHITECTURE.md`, ten founding decisions (ADRs) with machine-checkable rules, and `TRACE.md` mapping every design item to where it will be built |
 | "build the spec" | `build-spec` | the scaffolded app (settings, database, sign-in, health, jobs, guarded outside writes, a green test suite) and a phased spec |
-| "start project X" / "run phases" | supervised build / `run-phases` | one phase at a time with your approval, or several in a row behind mechanical gates |
+| "start project X" / "run phases" | supervised build / `run-phases` | one phase at a time with your approval, or several in a row (or two side by side) behind mechanical gates |
+| "build loop" | `build-loop` | off unless you ask: phase after phase, through usage limits, until what is left needs you |
 | "final check" | `final-check` | a verdict page you can read: every design promise, green or red |
 | "handover X" | `handover` | after your deploy: a go-live booklet, a preview of every outside write, and a session where you do your real tasks on the live app |
 
@@ -71,7 +74,7 @@ Start in an empty folder and say:
 
 | | |
 |---|---|
-| `skills/` | `factory-guide`, `design-task`, `design-architecture`, `build-spec`, `run-phases`, `final-check`, `handover`, `design-system` |
+| `skills/` | `factory-guide`, `design-task`, `design-architecture`, `build-spec`, `run-phases`, `build-loop`, `final-check`, `handover`, `design-system` |
 | `hooks/hooks.json` | session brief, commit lock, the shell guard, and the edit-time checks (format+lint, 500-line limit, ADR rules, design linter) |
 | `scripts/` | the gate scripts the skills and hooks call (`trace-check`, `architecture-check`, `press-check`, `budget-check`, `verified`, `doctor`, …) |
 | `githooks/` | the same commit lock run by git itself, for commits made outside Claude Code |

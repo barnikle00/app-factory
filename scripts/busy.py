@@ -29,6 +29,9 @@ STALE_HOURS = 8
 
 def claim_file(project: Path) -> Path | None:
     git = project / ".git"
+    if git.is_file():  # a worktree: a phase built beside another one belongs to its project
+        folder = Path(git.read_text("utf-8").removeprefix("gitdir:").strip())
+        git = folder.parent.parent if folder.parent.name == "worktrees" else folder
     return git / NAME if git.is_dir() else None
 
 

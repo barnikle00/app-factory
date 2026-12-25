@@ -44,7 +44,7 @@ def scan(project: Path) -> list[tuple[str, int, int | None, str]]:
             m = MARK.search(line)
             if m:
                 what = re.sub(r"\s*(#}|-->|\*/)\s*$", "", m.group(2)).strip()
-                out.append((str(rel), n, int(m.group(1)) if m.group(1) else None, what))
+                out.append((rel.as_posix(), n, int(m.group(1)) if m.group(1) else None, what))
     return out
 
 

@@ -39,14 +39,13 @@ SCRIPTS = FACTORY / "scripts"
 # Without this the browser checks SKIP when run as ./verify_design.py — which is
 # how it is run — and a skipped check reads as a passing one at a glance. That is
 # the failure this whole file exists to avoid.
-_VENV = FACTORY / ".venv" / "bin" / "python"
+_VENV = FACTORY / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
 if "playwright" not in sys.modules:
     try:
         import playwright  # noqa: F401
     except ImportError:
         if _VENV.is_file() and Path(sys.executable).resolve() != _VENV.resolve():
-            import os
-            os.execv(str(_VENV), [str(_VENV), __file__, *sys.argv[1:]])
+            sys.exit(subprocess.run([str(_VENV), __file__, *sys.argv[1:]]).returncode)
 
 HATCH = re.compile(r"ds-allow:\s*(D\d+|physical)\s*(?:—|-)?\s*(.*?)\s*(?:#\}|\*/|$)")
 HEX = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b")

@@ -9,7 +9,7 @@ Nothing in the core changes — the overlay replaces a few files and keeps their
 | File | What it does |
 |---|---|
 | `app/core/text.py` | `normalize_digits` also folds Arabic `ي`/`ك` into Persian `ی`/`ک` (ADR 0006); `template_filters` returns `number` (Persian digits, `٬` grouping) and `local` (Jalali date in the display zone, default `Asia/Tehran`) |
-| `app/web/templates/*.html` | sign-in, home and switches pages in Persian, `lang="fa" dir="rtl"` |
+| `app/web/templates/*.html` | sign-in, home, colleagues, switches and preview pages in Persian, `lang="fa" dir="rtl"` |
 | `app/web/static/base.css` | the Vazirmatn font stack |
 | `tests/test_text.py`, `tests/test_pages.py` | the same rules, asserted in Persian |
 | `requirements.add.txt` | `jdatetime`, appended to `requirements.txt` |

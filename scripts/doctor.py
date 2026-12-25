@@ -16,7 +16,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _here import WINDOWS, git_bash  # noqa: E402
 from _ruff import find_ruff  # noqa: E402
+
+
+def has_bash() -> bool:
+    if not WINDOWS:
+        return shutil.which("bash") is not None
+    try:
+        return bool(git_bash())
+    except OSError:
+        return False
 
 
 def docker_running() -> bool:
@@ -34,12 +44,12 @@ CHECKS = [
     ("ruff", find_ruff() is not None,
      "formats and lints every file a session writes in a factory project",
      "uv tool install ruff   (or: pipx install ruff)", True),
-    ("bash and rsync", shutil.which("bash") is not None and shutil.which("rsync") is not None,
-     "build-spec step 0 lays the starter kit down with them (macOS or Linux; Windows needs WSL)",
-     "install rsync (apt install rsync / brew install rsync)", True),
+    ("bash", has_bash(), "the hooks and the verification commands run in it (on Windows: the one inside Git for Windows)",
+     "Windows: install Git for Windows (https://git-scm.com); elsewhere install bash", True),
     ("uv", shutil.which("uv") is not None,
      "builds a new app's virtual environment from the starter kit",
-     "curl -LsSf https://astral.sh/uv/install.sh | sh", False),
+     'powershell -c "irm https://astral.sh/uv/install.ps1 | iex"' if WINDOWS
+     else "curl -LsSf https://astral.sh/uv/install.sh | sh", False),
     ("Docker (running)", docker_running(),
      "a throwaway PostgreSQL for the tests that touch data (ADR: tested on the real thing)",
      "install and start Docker Desktop or the Docker engine", False),

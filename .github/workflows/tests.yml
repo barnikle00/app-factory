@@ -1,0 +1,23 @@
+# The factory's own suite on the systems it says it runs on.
+name: tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -q pytest hypothesis jinja2 ruff playwright httpx uv
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/split-tests.py --in tests

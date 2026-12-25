@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}همکاران{% endblock %}
+{% block content %}
+<h1>همکاران</h1>
+{% if wrong %}<p class="error" role="alert">
+  {% if wrong == "name" %}نام لازم است، حداکثر ۸۰ حرف.
+  {% elif wrong == "role" %}یک نقش انتخاب کنید.
+  {% elif wrong == "taken" %}کسی با همین نام هست.
+  {% elif wrong == "last_owner" %}این تنها مالکی است که اجازهٔ ورود دارد. اول یک نفر دیگر را مالک کنید.
+  {% endif %}</p>{% endif %}
+{% if new_password %}<p role="status">گذرواژهٔ تازهٔ {{ new_for }}. فقط همین حالا دیده می‌شود؛ قبل از بستن صفحه یادداشتش کنید: <strong dir="ltr">{{ new_password }}</strong></p>{% endif %}
+{% for c in colleagues %}
+<div class="row">
+  <form method="post" action="/colleagues/{{ c.id }}">
+    <label>نام <input name="name" value="{{ c.name }}" maxlength="80" required></label>
+    <label>نقش
+      <select name="role">
+        <option value="owner" {{ "selected" if c.role == "owner" else "" }}>مالک</option>
+        <option value="manager" {{ "selected" if c.role == "manager" else "" }}>مدیر</option>
+        <option value="viewer" {{ "selected" if c.role == "viewer" else "" }}>بیننده</option>
+      </select></label>
+    <label><input type="checkbox" name="active" value="1" {{ "checked" if c.active else "" }}> اجازهٔ ورود</label>
+    <button type="submit">ذخیره</button>
+  </form>
+  <form method="post" action="/colleagues/{{ c.id }}/password"><button type="submit">گذرواژهٔ تازه</button></form>
+  <a href="/colleagues/{{ c.id }}/delete">حذف</a>
+</div>
+{% endfor %}
+<h2>همکار تازه</h2>
+<form method="post" action="/colleagues">
+  <label>نام <input name="name" maxlength="80" required></label>
+  <label>نقش
+    <select name="role">
+    <option value="owner">مالک</option>
+    <option value="manager">مدیر</option>
+    <option value="viewer" selected>بیننده</option>
+    </select></label>
+  <button type="submit">اضافه کن</button>
+</form>
+{% endblock %}

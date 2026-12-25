@@ -19,7 +19,8 @@ It is a starting point the project owns from then on, not a library it imports.
 | Sign-in: argon2, signed sliding cookie, one role gate, the owner command | `app/auth/` | — |
 | `/health`, `/health/ready` (jobs, breakers, switches), `/metrics` | `app/web/health.py` | ADR 0009, 0010 |
 | The jobs process with each job's last success | `app/jobs/runner.py` | ADR 0009 |
-| Sign-in, home, switches pages — real forms, phone-ready, English by default | `app/web/` | ADR 0005 |
+| Sign-in, home, switches, preview pages — real forms, phone-ready, English by default | `app/web/` | ADR 0005 |
+| Colleagues: add, correct, new password, turn off, delete — the pattern for every list the app will have | `app/web/colleagues.py` | ADR 0005 |
 | Container, compose, deploy checklist | `Dockerfile`, `docker-compose.yml`, `deploy/` | — |
 | Tests: pages and rules without a database, data on a real one | `tests/` | Real runs |
 

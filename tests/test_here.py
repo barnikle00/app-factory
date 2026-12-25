@@ -1,0 +1,46 @@
+"""_here.py — what is different on Windows. These run anywhere; a real Windows machine runs the rest."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import _here  # noqa: E402
+
+
+def test_a_windows_path_has_one_place_on_a_linux_server():
+    assert _here.posix_path(PureWindowsPath(r"C:\work\shop")) == "/c/work/shop"
+    assert _here.posix_path(PurePosixPath("/home/me/shop")) == "/home/me/shop"
+
+
+def test_a_verification_command_is_written_once():
+    cmd = ["bash", "-c", ".venv/bin/python -m pytest && .venv/bin/ruff check ."]
+    assert _here.windows_paths(cmd)[2] == ".venv/Scripts/python -m pytest && .venv/Scripts/ruff check ."
+    if not _here.WINDOWS:
+        assert _here.runnable(cmd) == cmd
+
+
+def test_the_lock_is_held_by_one_process_and_dropped_when_it_dies(tmp_path):
+    code = (f"import os,sys,time; sys.path.insert(0, {str(SCRIPTS)!r}); import _here\n"
+            f"fd = os.open({str(tmp_path / 'l')!r}, os.O_RDWR | os.O_CREAT); print(_here.lock(fd, wait=False), flush=True); time.sleep(60)")
+    first = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    assert first.stdout.readline().strip() == "True"
+    second = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    assert second.stdout.readline().strip() == "False"
+    for p in (first, second):
+        p.kill()
+        p.wait()
+    third = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    assert third.stdout.readline().strip() == "True"
+    third.kill()
+    third.wait()
+
+
+def test_no_script_assumes_one_kind_of_machine():
+    """What broke Windows once: a module that exists only on Unix, imported at the top of a script."""
+    for f in SCRIPTS.glob("*.py"):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            assert not line.startswith(("import fcntl", "import pwd", "import grp", "import resource", "import msvcrt")), f.name

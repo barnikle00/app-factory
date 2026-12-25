@@ -162,6 +162,32 @@ job), never remove capability; folding a mess under a menu is the same mess one 
 
 **(J) Choices are explained before they are asked** — see rule 11 in `factory-guide`.
 
+### The eight angles — asked in every interview for an app
+Five apps were built with this factory, and these are what their interviews missed or put off; each was
+built later at many times the price. Ask every one, as picks. "We don't need it" is a good answer; an
+angle nobody mentioned is not. Each answer goes into its line of `REVIEW.md`.
+
+1. **Sisters.** Will it sit beside other apps of the same people? Then their menu, sign-in, words and
+   behaviour are the starting point, from the first screen. (Two apps spent 23 phases on this afterwards.)
+2. **Correct and remove.** For every thing the app creates or takes in: who may edit it, who may delete it,
+   what goes with it, is it undoable? Walk the list of things one by one; no "etc.".
+3. **Real size.** The largest real list, today and in a year, and how long a person will wait for that page.
+   Count it in the real source (§1B); never accept "not much".
+4. **The outside source.** Is it reachable today, with the real account? Try one real read during the
+   interview. What does the app show when it is down, and what if it is replaced by another?
+5. **By hand and in bulk.** Can a person enter it in the panel, and bring in a whole file, when the
+   automatic way fails or never existed?
+
+The last three are cheap on the first day and expensive later. If the answer is "later", say then and there
+what waiting costs, and write the "later" down with that cost:
+
+6. **Other programs.** Will another app or a script read or write this? *Later costs:* keys, limits and
+   a second door to every rule that until then only the pages enforced.
+7. **Who sees which part.** One access for all, or per section, account or team? *Later costs:* every
+   query and every page is gone through again.
+8. **More than one organisation.** *Later costs:* a column in every table, every unique rule remade, and
+   the live data moved.
+
 ### Blind-spot seeds, and what to do off-template
 Seed checklists (raise the missing items unprompted):
 - **Web app:** visual style, **the app's language and text direction** (ask early: it decides the language profile `build-spec` applies — see `factory-guide`), responsive, empty+loading+error states, auth,
@@ -194,6 +220,7 @@ Walk **every** field. You cannot write the review until each is a concrete answe
 9. **Decomposition** — phases/subtasks.
 10. **Model + effort + runtime** — proposed (§below); confirmed at build-spec.
 11. **Verification** — how the executor checks its own work.
+12. **The eight angles** (an app only) — each answered, "not needed", or "later" with its cost said.
 
 (Quick-task path: 1, 2, 3, 7, 11 + self-pass. The rest may be `N/A` if genuinely so.)
 
@@ -250,6 +277,8 @@ Structure it to **mirror the prompt** so `build-spec` has every input and invent
 9. Phases:           1: …  · 2: …
 10. Model / effort / runtime (proposed): …
 11. Verification:    …
+12. The eight angles (an app): 1 sisters … · 2 correct and remove … · 3 real size … · 4 outside source …
+    · 5 by hand and in bulk … · 6 other programs … · 7 who sees what … · 8 organisations …
 
 ## Riskiest bets — confirm each  (KNOWN risks only; not a substitute for the interview net)
 - <the 3-ish assumptions that would sink the build if wrong>
@@ -276,7 +305,7 @@ When the user says to lock (*"lock it"*, *"make it final"*), write the **design 
 index, with status LOCKED and the date) and `design/NN-<part>.md`, one part per concern — e.g.
 foundation, data, rules, screens, visual system, states & copy, scope.
 
-Four rules, because the next stages depend on them mechanically:
+Five rules, because the next stages depend on them mechanically:
 1. **Every section carries a stable number** in its heading — `## 4.4`, `### 3.6.1` — and numbers
    are never reused or renumbered. The architecture stage traces every numbered section to where it
    is built; an unnumbered section is a section nobody can prove was built.
@@ -287,6 +316,11 @@ Four rules, because the next stages depend on them mechanically:
 4. **The mobile round is green.** `prototype-check.py` passes on every screen of the reference
    implementation, and the user has looked at it on their phone. A design is not locked while its
    prototype fails on a screen size the design itself requires.
+5. **One real job was done on it, start to end.** Before the lock, the user takes one piece of their own
+   work from this week and does it on the prototype: every step, with its real names and amounts typed by
+   them (nothing of it is saved in the file). Watch where they stop, go back or ask. A step the prototype
+   cannot do is a hole in the design. One app was locked without this, and its owner never reached the
+   first real test, because making a folder was too slow and too hard.
 
 After locking, changes go to the next version (`v2 backlog` in the scope part), not into the pack.
 **One exception:** a prototype that fails the mobile round after the lock is fixed as a new version of
