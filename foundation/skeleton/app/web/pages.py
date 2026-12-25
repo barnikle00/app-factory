@@ -1,4 +1,4 @@
-"""The pages every app starts with: sign in, sign out, home, and the switches.
+"""The pages every app starts with: sign in, sign out, home, the switches, and preview.
 
 Every form is a real form that works with no JavaScript (ADR 0005). The app's own screens come
 from its prototype (ARCHITECTURE.md → Frontend source) and replace `home.html`.
@@ -17,7 +17,7 @@ from app.auth.gate import Me, Role, require, set_cookie
 from app.auth.passwords import password_matches
 from app.core.switches import all_switches, set_switch
 from app.core.text import normalize_digits, utc_now
-from app.db.models import Colleague
+from app.db.models import Colleague, PreviewWrite
 from app.db.session import session_scope
 
 router = APIRouter()
@@ -94,6 +94,19 @@ async def switches_page(request: Request, me: Me = Depends(OWNER)) -> HTMLRespon
     async with request.app.state.session_factory() as session:
         rows = await all_switches(session, limit=limit)
     return page(request, "switches.html", me=me, switches=rows)
+
+
+@router.get("/preview", response_class=HTMLResponse)
+async def preview_page(request: Request, me: Me = Depends(OWNER)) -> HTMLResponse:
+    """What the app would have written while a target is in preview — newest first."""
+    limit = request.app.state.settings.database.list_max_rows_count
+    async with request.app.state.session_factory() as session:
+        rows = (
+            await session.scalars(
+                select(PreviewWrite).order_by(PreviewWrite.at.desc()).limit(limit)
+            )
+        ).all()
+    return page(request, "preview.html", me=me, writes=rows)
 
 
 @router.post("/switches")

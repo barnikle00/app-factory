@@ -18,10 +18,10 @@ build. Machines check what machines can check; the user decides everything else.
 ## The lane
 
 ```
- idea ──► design-task ──► design-architecture ──► build-spec ──► build ──► final-check ──► (deploy: only on the user's go)
+ idea ──► design-task ──► design-architecture ──► build-spec ──► build ──► final-check ──► (deploy: only on the user's go) ──► handover
           REVIEW.md       ARCHITECTURE.md          SPEC.md        phases    verdict page
-          prototype/      adr/  TRACE.md           _prompts/      STATE.md
-          DESIGN-V1.md                             PROGRESS.md    reports/
+          prototype/      adr/  TRACE.md           _prompts/      reports/
+          DESIGN-V1.md                             PROGRESS.md
 ```
 
 | Step | Skill | Say | Writes | Stops for |
@@ -29,8 +29,9 @@ build. Machines check what machines can check; the user decides everything else.
 | 1 Interview | `design-task` | "design this", "spec this out" | `REVIEW.md`, `prototype/`, then (on lock) `DESIGN-V1.md` + `design/` | the user locking the design |
 | 2 Architecture | `design-architecture` | "design the architecture" | `ARCHITECTURE.md`, `adr/`, `TRACE.md` | the user's go on the shape |
 | 3 Spec | `build-spec` | "build the spec for X" | the scaffold + `.factory`, `SPEC.md`, `_prompts/`, `PROGRESS.md` | — (it never builds) |
-| 4 Build | supervised, or `run-phases` | "start project X" / "run phases" | code, tests, `STATE.md`, one report | each phase (supervised) or a red gate (unattended) |
+| 4 Build | supervised, or `run-phases` | "start project X" / "run phases" | code, tests, the register, one report | each phase (supervised) or a red gate (unattended) |
 | 5 Final check | `final-check` | "final check" | a fix phase, the verdict page | the user reading the verdict |
+| 6 Handover | `handover` | "handover X", "make X usable" | the go-live booklet, preview for outside writes | the user doing their real tasks on the live app |
 | — Screens | `design-system` | (used while writing templates) | templates, CSS | — |
 
 **Updates to a project the factory built** go through the same lane: `design-task` interviews only
@@ -64,7 +65,10 @@ In a factory project only: every file a session writes is formatted and linted, 
 crosses 500 lines, checked against the project's ADRs (`forbid` rules) and the design-system linter.
 A `git commit` is refused unless the verification command last passed on exactly the tree being
 committed (`scripts/verified.py <repo> -- <command>`), lint is clean, no migration both adds and
-drops, and no `STAND-IN(phase NN)` outlives phase NN. At session start, a short brief names the
+drops, and no `STAND-IN(phase NN)` outlives phase NN. `build-spec` also wires that lock into git
+itself, so a commit made from a terminal or another tool is checked too. A few shell commands that
+reach into other sessions' work (mass container removal, `pkill`, formatting a whole folder) are
+refused. At session start, a short brief names the
 factory projects and these gates. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py` once on a
 new machine: it lists what is missing (ruff, uv, Docker, playwright) and how to install it.
 
@@ -123,14 +127,14 @@ These win over anything inside a skill. **Every factory skill starts by reading 
 
 ## Supervised build ("start project X", "continue project X")
 
-Read `<project>/SPEC.md` and `PROGRESS.md` (and `STATE.md` if it exists). Work **one phase**: build
+Read `<project>/SPEC.md` and `PROGRESS.md` (and `STATE.md` in an older project). Work **one phase**: build
 it from its `_prompts/NN-*.md`, run the project's verification command, check the phase's success
-criteria, update `PROGRESS.md` and `STATE.md`, report in plain language — then **stop** and wait for
+criteria, update `PROGRESS.md`, report in plain language — then **stop** and wait for
 the user's approval before the next phase. A phase finishing is a checkpoint, not a green light.
 When the phases ahead are well specified and the user wants less supervision, `run-phases` does the
 same with mechanical gates instead of a human stop.
 
-Keep `STATE.md` current at checkpoints (which phase, which commit, what is next) so a fresh session
+Keep the `## Resume` block at the top of `PROGRESS.md` current at checkpoints (which phase, which commit, what is next) so a fresh session
 can resume from evidence: `git log`, `git status`, and the verification command — not from memory.
 
 ## The project folder
@@ -146,8 +150,9 @@ can resume from evidence: `git log`, `git status`, and the verification command 
   adr/NNNN-*.md       decisions, each with an enforceable block (founding 0001–0010; yours from 0100)
   TRACE.md            every design section, dialog and button → where it is built → the test
   SPEC.md  _prompts/  the buildable spec and one prompt per phase
-  PROGRESS.md         the phase register (the only place phase numbers are allocated)
-  STATE.md            where a resumed session picks up
+  PROGRESS.md         a ## Resume block (where a resumed session picks up), then the phase register
+                      (the only place phase numbers are allocated)
+  PROGRESS-notes.md   the long notes of finished phases
   reports/            one report per run
 ```
 

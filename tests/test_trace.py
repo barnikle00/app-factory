@@ -156,6 +156,63 @@ def test_a_deviation_is_shown_at_architecture_and_blocks_final_until_approved(pr
     assert code == 0, out
 
 
+# ── lettered parts (`## 3b.1`) ───────────────────────────────────────────────
+# One app's prompt engine is Part 3b. Its headings made no rows, and `§3b.1` was read as
+# `§3b`, so a row citing it failed. Lettered and numbered sections must both be traced.
+
+LETTERED = [
+    "| S-3b.1 | 31-engine §3b.1 | Review | engine/review.py |  |  | planned |",
+    "| S-3b.2 | 31-engine §3b.2 | Layers | engine/layers.py |  |  | planned |",
+    "| S-3b.2a | 31-engine §3b.2a | Master sheet | engine/sheet.py |  |  | planned |",
+]
+
+
+@pytest.fixture
+def lettered(project: Path) -> Path:
+    (project / "design" / "31-engine.md").write_text(textwrap.dedent("""\
+        # Part 3b — The prompt engine
+        ## 3b.1 Review
+        ## 3b.2 Layers
+        ### 3b.2a Master sheet
+        ## 3b Not a section — no dot
+        ### A. Not a section — a sample's letter
+        """), encoding="utf-8")
+    return project
+
+
+def test_the_skeleton_lists_lettered_and_numbered_sections_alike(lettered):
+    code, out = run(lettered, "--skeleton")
+    assert code == 0
+    for sid in ("4.1", "4.2", "4.3", "3b.1", "3b.2", "3b.2a"):
+        assert f"| S-{sid} | " in out and f"§{sid} |" in out, sid
+    assert "| S-3b |" not in out and "| S-A" not in out
+
+
+def test_a_trace_citing_lettered_sections_passes(lettered):
+    trace(lettered, ROWS + LETTERED)
+    code, out = run(lettered, "--stage", "architecture")
+    assert code == 0, out
+    assert "6 sections" in out
+
+
+def test_a_forgotten_lettered_section_fails_by_its_full_number(lettered):
+    trace(lettered, ROWS + LETTERED, drop="S-3b.2a")
+    code, out = run(lettered, "--stage", "architecture")
+    assert code != 0 and "section 3b.2a" in out and "no S-3b.2a row" in out
+
+
+def test_a_reference_to_a_lettered_section_that_does_not_exist_names_it_whole(lettered):
+    trace(lettered, ROWS + LETTERED, extra=["| S-3b.9 | 31-engine §3b.9 | ghost | x.py |  |  | planned |"])
+    code, out = run(lettered, "--stage", "architecture")
+    assert code != 0 and "cites §3b.9," in out and "cites §3b," not in out
+
+
+def test_a_reference_to_the_lettered_part_itself_still_resolves(lettered):
+    trace(lettered, ROWS + LETTERED, extra=["| S-3b.x | 31-engine §3b | the part | x.py |  |  | planned |"])
+    code, out = run(lettered, "--stage", "architecture")
+    assert code == 0, out
+
+
 # ── spec ─────────────────────────────────────────────────────────────────────
 
 def test_spec_needs_every_row_in_a_phase_that_exists(project):

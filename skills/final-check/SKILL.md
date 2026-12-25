@@ -81,6 +81,14 @@ the TRACE rows citing it, and the files in their `built in` column. It returns e
 
 A mismatch quotes **both** sides. "Looks different" is not a mismatch.
 
+**5 — The whole app as code, once.** Passes 1–4 ask whether the app is the design; this asks
+whether it holds up — the risks that sit *between* phases, which no per-phase review sees. One
+fresh read-only subagent runs `ponytail-audit` (or, without the ponytail plugin, the same order by
+hand: map the entry points, how data moves and the expected load; then bug, risk, scale, missing
+test, speed, lean). **Must fix** findings join the fix phase like a mismatch; **Should fix** and the
+lean total go to the user as their own section, so the size the app could lose is in front of them
+before they are ever asked to raise a budget.
+
 ## Fixing what it finds
 
 1. Every failed row, failed suite, missing button and mismatch becomes one line in **one fix
@@ -120,6 +128,13 @@ layer that proved themselves across several screens — for example the dense ro
 cell, the picker, the pill, the dialog — and propose them as additions to the factory's own
 components, so the next project's prototype starts from proven work instead of a blank page or a
 generic kit. Proposed only; nothing is copied without the user's go.
+
+## After the deploy: handover, not polish
+
+A green final check and a deploy are not the end. Two apps were deployed after green final checks
+and neither was used. Once the user has deployed, the next stage is the `handover` skill — the
+go-live booklet, preview for every outside write, the acceptance session. No new design or polish
+phase starts on the live app before it is done.
 
 ## Never
 

@@ -25,6 +25,10 @@ MARK = re.compile(r"STAND-IN(?:\(\s*phase\s*0*(\d+)\s*\)\s*:?|\s*:|\()\s*(.*)")
 DONE = re.compile(r"^\s*-\s*\[[xX]\]\s*0*(\d+)\b", re.M)
 ANY = re.compile(r"^\s*-\s*\[[ xX]\]\s*0*(\d+)\b", re.M)
 SKIP = {".git", ".venv", "venv", "node_modules", "__pycache__", "tests", "test", "prototype", "design"}
+# A project that carries its own copy of the factory tools (for cloud sessions, say) keeps it in
+# `factory/` at its root (or `.claude/factory/`): the tools' own docs mention the mark,
+# and they are not the app's stand-ins.
+VENDORED = "factory"
 SUFFIXES = {".py", ".html", ".jinja", ".j2", ".js", ".css", ".sql", ".toml", ".yml", ".yaml"}
 
 
@@ -33,7 +37,8 @@ def scan(project: Path) -> list[tuple[str, int, int | None, str]]:
     out = []
     for f in sorted(project.rglob("*")):
         rel = f.relative_to(project)
-        if not f.is_file() or f.suffix not in SUFFIXES or any(p in SKIP for p in rel.parts[:-1]):
+        if (not f.is_file() or f.suffix not in SUFFIXES or any(p in SKIP for p in rel.parts[:-1])
+                or VENDORED in rel.parts[:1] or rel.parts[:2] == (".claude", VENDORED)):
             continue
         for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             m = MARK.search(line)

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.owner import make_owner
 from app.core.outside import Refused, guarded_write
-from app.core.switches import set_switch, write_switch
+from app.core.switches import preview_switch, set_switch, write_switch
 from app.core.text import utc_now
 from app.db.session import create_engine, create_session_factory, session_scope
 from app.web.app import create_app
@@ -70,7 +70,7 @@ def test_a_second_owner_is_not_made_by_accident(migrated_url):
 
 
 def test_the_guard_stops_a_write_loop_and_health_names_it(migrated_url, db_client):
-    """The the first factory app loop, replayed: the same folder written every tick. Off → nothing is
+    """The first factory app loop, replayed: the same folder written every tick. Off → nothing is
     written; on → three writes land and the fourth opens the breaker; health says 503 and names
     it; switching off and on again is what resets it."""
     target, sent = "telegram-loop", []
@@ -113,3 +113,51 @@ def test_the_guard_stops_a_write_loop_and_health_names_it(migrated_url, db_clien
     assert not any(
         f.startswith(f"writes:{target}") for f in db_client.get("/health/ready").json()["failed"]
     )
+
+
+def test_preview_does_the_work_on_real_data_and_shows_it_instead_of_writing(
+    migrated_url, db_client
+):
+    """The step between off and on: nothing leaves, every would-be write is on /preview in words,
+    and a loop still opens the breaker — in preview, before it can reach anyone."""
+    target, sent = "telegram-preview", []
+    outside = make_settings(migrated_url).outside
+
+    async def tick(factory, who: str = "Alan"):
+        return await guarded_write(
+            factory,
+            outside,
+            target,
+            key=f"member:{who}",
+            content=f"{who} in folder 7",
+            summary=f"{who} ← the Hot leads folder",
+            write=lambda: asyncio.sleep(0, sent.append(who)),
+        )
+
+    async def turn(factory, name: str, on: bool):
+        async with session_scope(factory) as s:
+            await set_switch(s, name, on=on, by=None, at=utc_now())
+
+    with_db(migrated_url, lambda f: turn(f, preview_switch(target), True))
+    assert with_db(migrated_url, tick) is False
+    assert with_db(migrated_url, lambda f: tick(f, "Mary")) is False
+    assert sent == []
+
+    async def owner(factory):
+        async with session_scope(factory) as s:
+            return await make_owner(s, make_settings().auth, name="Ada Lovelace", reset=True)
+
+    password = with_db(migrated_url, owner)
+    db_client.post("/login", data={"name": "Ada Lovelace", "password": password})
+    shown = db_client.get("/preview").text
+    assert "Alan ← the Hot leads folder" in shown and "Mary ← the Hot leads folder" in shown
+
+    with_db(migrated_url, tick)
+    with_db(migrated_url, tick)
+    with pytest.raises(Refused, match="not sticking"):
+        with_db(migrated_url, tick)  # the fourth unchanged write: a loop, caught in preview
+    assert sent == []
+
+    with_db(migrated_url, lambda f: turn(f, write_switch(target), True))
+    assert with_db(migrated_url, lambda f: tick(f, "Rosa")) is True
+    assert sent == ["Rosa"]

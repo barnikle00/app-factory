@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Preview{% endblock %}
+{% block content %}
+<h1>Preview</h1>
+<p>What the app would have done in outside systems if writing were on. None of it was done.</p>
+<table>
+  <thead><tr><th>When</th><th>Where</th><th>What it would do</th></tr></thead>
+  <tbody>
+  {% for w in writes %}
+    <tr>
+      <td>{{ w.at | local }}</td>
+      <td dir="ltr">{{ w.target }}</td>
+      <td>{{ w.summary }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="3">Nothing yet. Turn on a target's «preview» switch in Switches.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

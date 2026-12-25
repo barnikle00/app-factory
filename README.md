@@ -3,7 +3,7 @@
 A Claude Code plugin that turns "build me an app" into a **gated process** instead of one long,
 drifting conversation.
 
-An idea goes through six steps. Each step is its own skill and writes only its own artifact, so a
+An idea goes through seven steps. Each step is its own skill and writes only its own artifact, so a
 shallow step cannot slip into a finished-looking build — and the things a machine can check (lint,
 file size, architecture decisions, tests on exactly the tree being committed, every button pressed
 in a real browser) are checked by hooks and scripts, not by remembering.
@@ -54,6 +54,7 @@ Start in an empty folder and say:
 | "build the spec" | `build-spec` | the scaffolded app (settings, database, sign-in, health, jobs, guarded outside writes, a green test suite) and a phased spec |
 | "start project X" / "run phases" | supervised build / `run-phases` | one phase at a time with your approval, or several in a row behind mechanical gates |
 | "final check" | `final-check` | a verdict page you can read: every design promise, green or red |
+| "handover X" | `handover` | after your deploy: a go-live booklet, a preview of every outside write, and a session where you do your real tasks on the live app |
 
 `factory-guide` is the map; ask "how does the factory work?" any time.
 
@@ -70,9 +71,10 @@ Start in an empty folder and say:
 
 | | |
 |---|---|
-| `skills/` | `factory-guide`, `design-task`, `design-architecture`, `build-spec`, `run-phases`, `final-check`, `design-system` |
-| `hooks/hooks.json` | session brief, commit lock, and the edit-time checks (format+lint, 500-line limit, ADR rules, design linter) |
+| `skills/` | `factory-guide`, `design-task`, `design-architecture`, `build-spec`, `run-phases`, `final-check`, `handover`, `design-system` |
+| `hooks/hooks.json` | session brief, commit lock, the shell guard, and the edit-time checks (format+lint, 500-line limit, ADR rules, design linter) |
 | `scripts/` | the gate scripts the skills and hooks call (`trace-check`, `architecture-check`, `press-check`, `budget-check`, `verified`, `doctor`, …) |
+| `githooks/` | the same commit lock run by git itself, for commits made outside Claude Code |
 | `foundation/skeleton/` | the starter kit every new app begins from — FastAPI, PostgreSQL, sign-in, health, jobs, the outside-write guard |
 | `foundation/adr/` | the ten founding decisions and the format that makes them enforceable |
 | `foundation/design/` | a small design system: 17 Jinja macros, a 31-slot brand contract with a contrast checker, two example brands |
@@ -86,12 +88,17 @@ running a gate script the first time; allowing `scripts/*` for this plugin avoid
 ## What runs on your machine
 
 Nothing runs until you install, and then only inside projects that carry a `.factory` file (which
-`build-spec` writes into a new app). In those projects the hooks in `hooks/hooks.json` do five
+`build-spec` writes into a new app). In those projects the hooks in `hooks/hooks.json` do six
 things, all with plain Python scripts you can read in `scripts/`: format and lint each file Claude
 writes (`ruff`), refuse a file over 500 lines, check the file against the project's own decision
-records, run the design linter, and refuse a `git commit` unless the project's tests last passed on
-exactly the tree being committed. A session-start hook prints a short note naming the factory
-projects. Nothing is sent anywhere; no network calls are made by the hooks. Elsewhere they exit
+records, run the design linter, refuse a few shell commands that reach into other sessions' work
+(`docker … prune`, `pkill`, `ruff format` on a folder, `git commit --no-verify`), and refuse a
+`git commit` unless the project's tests last passed on exactly the tree being committed.
+`build-spec` also points the new app's own git at `githooks/` (`core.hooksPath`), so commits made
+outside Claude Code meet the same lock; after a plugin update the session note tells you if that
+path needs setting again. A session-start hook prints a short note naming the factory
+projects. Nothing is sent anywhere; no network calls are made by the hooks. (If you name a test server of your
+own in `~/.config/factory/test-server.json`, `scripts/verified.py` runs the tests there over ssh.) Elsewhere they exit
 immediately without touching anything.
 
 ## Updating

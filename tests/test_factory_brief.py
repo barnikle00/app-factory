@@ -43,3 +43,32 @@ def test_it_works_from_inside_the_project_too(tmp_path):
     (tmp_path / ".factory").write_text("x\n")
     code, out = run(tmp_path)
     assert code == 0 and tmp_path.name in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_it_names_a_project_whose_realdb_copy_is_older_than_the_factory_s(tmp_path):
+    """A project owns its copy after step 0; the 2026-10-24 disk fix reaches it only when a session
+    copies it, so the brief keeps naming the stale copy until then — and only that one."""
+    source = SCRIPT.parent.parent / "foundation" / "tooling" / "realdb.py"
+    for name, text in (("old-app", "# the leaking version\n"), ("new-app", "# a comment of its own\n" + source.read_text("utf-8"))):
+        (tmp_path / name / "tests").mkdir(parents=True)
+        (tmp_path / name / ".factory").write_text("x\n")
+        (tmp_path / name / "tests" / "realdb.py").write_text(text, "utf-8")
+    context = json.loads(run(tmp_path)[1])["hookSpecificOutput"]["additionalContext"]
+    assert "Out of date with the factory: old-app/tests/realdb.py —" in context
+    assert "new-app/tests/realdb.py" not in context
+
+
+def test_it_names_a_project_whose_git_runs_no_commit_lock(tmp_path):
+    """Only build-spec wires core.hooksPath, from 2026-10-24; an app built before it had
+    none and two of its phases were committed with no lock. The brief names such a project until it is wired."""
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    (hooks / "pre-commit").write_text("#!/bin/sh\n")
+    for name in ("loose-app", "locked-app"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / ".factory").write_text("x\n")
+        subprocess.run(["git", "init", "-q", str(tmp_path / name)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path / "locked-app"), "config", "core.hooksPath", str(hooks)], check=True)
+    context = json.loads(run(tmp_path)[1])["hookSpecificOutput"]["additionalContext"]
+    assert "No git-level commit lock in loose-app. A commit" in context
+    assert "locked-app" not in context.split("No git-level commit lock in")[1]

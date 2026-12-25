@@ -119,3 +119,10 @@ def test_a_missing_ruff_is_said_out_loud(tmp_path):
     env = dict(os.environ, FACTORY_RUFF=str(tmp_path / "no-such-ruff"))
     r = hook("lint-touched.py", f, env=env)
     assert r.returncode == 1 and "ruff was not found" in r.stderr and "not a pass" in r.stderr
+
+
+def test_every_script_a_person_or_a_skill_calls_can_be_run_directly():
+    """Skills and hooks call `scripts/<name>.py` by path, so a lost executable bit is a tool that fails."""
+    scripts = Path(__file__).resolve().parent.parent / "scripts"
+    called = [p for p in scripts.glob("*.py") if p.read_text(encoding="utf-8").startswith("#!") and "family-" not in p.name]
+    assert called and not [p.name for p in called if not p.stat().st_mode & 0o100]

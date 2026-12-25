@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}پیش‌نمایش{% endblock %}
+{% block content %}
+<h1>پیش‌نمایش</h1>
+<p>کارهایی که اپ در سیستم‌های بیرونی انجام می‌داد، اگر نوشتن روشن بود. هیچ‌کدام انجام نشده است.</p>
+<table>
+  <thead><tr><th>زمان</th><th>کجا</th><th>چه می‌کرد</th></tr></thead>
+  <tbody>
+  {% for w in writes %}
+    <tr>
+      <td>{{ w.at | local }}</td>
+      <td dir="ltr">{{ w.target }}</td>
+      <td>{{ w.summary }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="3">هنوز چیزی نیست. کلید «preview» یک مقصد را در «کلیدها» روشن کنید.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

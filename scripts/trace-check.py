@@ -18,7 +18,7 @@ said; nothing proved that the prompts, together, covered the design. A table a s
 does. Prose cannot.
 
 WHAT COUNTS AS A DESIGN ITEM is read from the project itself, never listed by hand:
-  · every numbered section heading in design/*.md (`## 4.4`, `### 3.6.1`)  → its own S- row
+  · every numbered section heading in design/*.md (`## 4.4`, `### 3.6.1`, `## 3b.1`) → its own S- row
   · every dialog in a design table whose first header cell is `Dialog`     → its own D- row
   · every labelled <button> in the prototype the newest DESIGN-V*.md names as the reference
     implementation                                                          → a B- row, or the
@@ -44,8 +44,10 @@ COLUMNS = ["id", "design", "item", "built in", "phase", "verified by", "status"]
 STATUSES = {"planned", "done", "out-of-v1", "deviation"}
 DYN = "⟨…⟩"
 
-HEADING = re.compile(r"^#{2,4}\s+(\d+(?:\.\d+)+[a-z]?)\b\s*(.*)$")
-REF = re.compile(r"§\s?(\d+(?:\.\d+)*[a-z]?)")
+# A part may carry a letter (`## 3b.1`, `### 3b.3a`). Without it those headings made no rows, and
+# `§3b.1` was read as `§3b`.
+HEADING = re.compile(r"^#{2,4}\s+(\d+[a-z]?(?:\.\d+)+[a-z]?)\b\s*(.*)$")
+REF = re.compile(r"§\s?(\d+[a-z]?(?:\.\d+)*[a-z]?)")
 BUTTON = re.compile(r"<button\b[^>]*>(.*?)</button>", re.S | re.I)
 EXPR = re.compile(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}")
 PROTO_REF = re.compile(r"prototype/[\w.\-]+\.html")
@@ -53,7 +55,7 @@ ROUTE = re.compile(r"route:\s*(/\S*)")
 QUOTED = re.compile(r"«([^«»]+)»")
 # the first factory app met reality after its eighteenth phase, and found eight defects in a day that
 # 2,682 tests on fakes had passed. The register must name where the build meets it — early.
-REAL_RUN = re.compile(r"real run", re.I)
+REAL_RUN = re.compile(r"real run|اجرای واقعی", re.I)
 
 
 def _norm(s: str) -> str:

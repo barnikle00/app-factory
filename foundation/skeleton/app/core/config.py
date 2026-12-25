@@ -70,6 +70,8 @@ class OutsideSettings(BaseSettings):
 
     default_hourly_ceiling_count: int = 120
     default_repeat_limit_count: int = 3
+    # /preview keeps what preview would have written this long: a full week of real work, twice.
+    preview_keep_days: int = 14
     ceilings: dict[str, int] = {}
     repeat_limits: dict[str, int] = {}
 

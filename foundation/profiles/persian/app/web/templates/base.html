@@ -11,7 +11,7 @@
   {% if me %}
   <header class="bar">
     <a href="/">خانه</a>
-    {% if me.role == "owner" %}<a href="/switches">کلیدها</a>{% endif %}
+    {% if me.role == "owner" %}<a href="/switches">کلیدها</a> <a href="/preview">پیش‌نمایش</a>{% endif %}
     <form method="post" action="/logout"><button type="submit">خروج</button></form>
   </header>
   {% endif %}

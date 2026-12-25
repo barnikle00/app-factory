@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOKS = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
 SKILLS = sorted(p.parent for p in (ROOT / "skills").glob("*/SKILL.md"))
 EXPECTED_SKILLS = {"factory-guide", "design-task", "design-architecture", "build-spec",
-                   "run-phases", "final-check", "design-system"}
+                   "run-phases", "final-check", "design-system", "handover"}
 
 
 def commands(event: str) -> list[str]:
@@ -136,7 +136,7 @@ def test_the_commit_lock_refuses_an_untested_commit_in_a_factory_project(tmp_pat
     (repo / ".factory").write_text("x\n")
     (repo / "app.py").write_text("x = 1\n")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    [command] = commands("PreToolUse")
+    [command] = [c for c in commands("PreToolUse") if "commit-gate.py" in c]
     payload = {"tool_name": "Bash", "tool_input": {"command": "git commit -m wip"}, "cwd": str(repo)}
     r = run_hook(command, payload, repo)
     assert r.returncode == 2 and "verified.py" in r.stderr

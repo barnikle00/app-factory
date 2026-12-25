@@ -11,11 +11,11 @@ the id no longer matches.
 
 Commit everything you tested. To commit only part of it, stash the rest before running the tests.
 
-WHERE THE TESTS RUN. Several sessions testing at once can fill a laptop
-until it cannot be used. With a test server named in
+WHERE THE TESTS RUN (2026-11-28). Several sessions testing at once filled an 8 GB laptop
+until it could not be used. With a test server named in
 ~/.config/factory/test-server.json the run goes there instead:
 
-    {"host": "root@<ip>", "slots": 2, "send_also": ["/home/you/tools"]}
+    {"host": "root@<ip>", "slots": 2, "send_also": ["/path/to/the/factory"]}
 
   1. The files the tree id covers (tracked and untracked, not ignored — what `git add -A` stages)
      are streamed over ssh as one tar to the same absolute path on the server. Anything that looks
@@ -27,7 +27,7 @@ until it cannot be used. With a test server named in
   5. `verified.py --try <project> -- <command>` is a trial run (one test file, one test): it runs in the
      same place and records NOTHING, so a partial run can never unlock a commit.
 
-THIS LAPTOP IS NOT A TEST LOCATION. With a test server configured, a run that cannot
+THIS LAPTOP IS NOT A TEST LOCATION (2026-11-28). With a test server configured, a run that cannot
 reach it is REFUSED — nothing runs here and nothing is recorded; wait for the connection and run it again.
 There is no local fallback and no queue. Only a machine with NO config file (a cloud session, the factory's
 own tests with a fake server) runs the command where it stands. The commit lock (commit-gate.py) refuses a
@@ -66,8 +66,10 @@ SKIP = re.compile(r"(^|/)(\.venv|node_modules|__pycache__|\.pytest_cache|\.ruff_
 REMOTE = r"""
 set -e
 R=$1; P=$2; SLOTS=$3; shift 3
-mkdir -p "$R"
-find "$R" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
+# Playwright has no build for Ubuntu 26.04 yet; its 24.04 build runs there.
+[ "$(. /etc/os-release 2>/dev/null; echo "$ID$VERSION_ID")" = ubuntu26.04 ] && export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64
+mkdir -p "$P"
+find "$P" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
 tar -xzf - -C / --no-same-owner
 cd "$P"
 if [ -n "$(ls requirements*.txt pyproject.toml 2>/dev/null)" ]; then
@@ -161,7 +163,7 @@ def run_on_server(cfg: dict, repo: Path, project: Path, command: list[str]) -> i
         print("refusing: a test server on this laptop with root '/' would overwrite the project itself",
               file=sys.stderr)
         return 2
-    files = files_to_send(repo)
+    files = files_to_send(project)  # the project's folder; a project inside a bigger repo sends only itself
     for extra in cfg.get("send_also", []):
         if Path(extra).is_dir():
             files += files_to_send(Path(extra))

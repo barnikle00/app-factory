@@ -71,6 +71,30 @@ def test_a_tested_commit_passes(repo):
     assert code == 0, err
 
 
+def test_a_pass_made_here_is_refused_where_a_test_server_is_configured(repo, tmp_path, monkeypatch):
+    change(repo)
+    assert verify(repo) == 0  # no config: ran here, stamp says "here"
+    config = tmp_path / "test-server.json"
+    config.write_text("{}")
+    monkeypatch.setenv("FACTORY_TEST_SERVER", str(config))
+    code, err = gate(repo)
+    assert code == 2 and "not a test location" in err
+
+
+def test_a_pass_on_the_server_is_accepted_where_a_test_server_is_configured(repo, tmp_path, monkeypatch):
+    change(repo)
+    assert verify(repo) == 0
+    stamp = repo / ".git" / "factory-verified"
+    data = json.loads(stamp.read_text())
+    data["where"] = "server root@10.0.0.1"
+    stamp.write_text(json.dumps(data))
+    config = tmp_path / "test-server.json"
+    config.write_text("{}")
+    monkeypatch.setenv("FACTORY_TEST_SERVER", str(config))
+    code, err = gate(repo)
+    assert code == 0, err
+
+
 def test_a_change_after_the_tests_is_refused(repo):
     change(repo)
     assert verify(repo) == 0
@@ -119,6 +143,15 @@ def test_a_migration_that_adds_and_drops_is_refused(repo):
     assert verify(repo) == 0
     code, err = gate(repo)
     assert code == 2 and "ADR 0001" in err
+
+
+def test_a_tested_way_back_in_downgrade_is_not_a_contract_step(repo):
+    change(repo, "alembic/versions/004_x.py",
+           "def upgrade():\n    op.add_column('sale', sa.Column('seller_id', sa.BigInteger(), nullable=True))\n"
+           "def downgrade():\n    op.drop_column('sale', 'seller_id')\n")
+    assert verify(repo) == 0
+    code, err = gate(repo)
+    assert "ADR 0001" not in err
 
 
 def test_a_migration_that_only_drops_is_the_contract_step_and_passes(repo):
@@ -176,6 +209,17 @@ def test_prose_about_stand_ins_is_not_one(repo):
     assert code == 0, err
 
 
+def test_a_vendored_copy_of_the_factory_tools_is_not_the_app_s_stand_ins(repo):
+    (repo / "PROGRESS.md").write_text("- [x] 12 folders\n")
+    for copy in ("factory/scripts/_standins.py", ".claude/factory/scripts/_standins.py"):
+        (repo / copy).parent.mkdir(parents=True, exist_ok=True)
+        (repo / copy).write_text("# STAND-IN(phase 12): the real folder-use query\n# STAND-IN: x\n")
+    change(repo, "app/use.py", "X = 1\n")
+    assert verify(repo) == 0
+    code, err = gate(repo)
+    assert "stand-in" not in err, err
+
+
 def test_a_same_size_edit_right_after_a_commit_is_never_missed(tmp_path):
     """The lock copies git's index to compute a tree. A copy stamped «now» made git trust stale
     size-and-time data, so an edit of the same size inside the same tick as the commit was not
@@ -196,3 +240,38 @@ def test_a_same_size_edit_right_after_a_commit_is_never_missed(tmp_path):
         head = sh(r, "rev-parse", "HEAD^{tree}").stdout.strip()
         stale += (working_tree_id(r) == head) + (commit_tree_id(r, True) == head)
     assert stale == 0, f"{stale} of 200 trees were the old content"
+
+
+# ---------------------------------------------------------------- the same lock, run by git itself
+GITHOOKS = SCRIPTS.parent / "githooks"
+
+
+def git_commit(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    """A commit no Claude Code hook sees — a cloud session, Codex, Antigravity or a terminal."""
+    return subprocess.run(["git", "-C", str(repo), "commit", "-q", *args], capture_output=True, text=True)
+
+
+def test_git_itself_refuses_an_untested_commit_once_the_hooks_are_wired(repo):
+    sh(repo, "config", "core.hooksPath", str(GITHOOKS))
+    change(repo)
+    r = git_commit(repo, "-m", "untested")
+    assert r.returncode != 0 and "not what the tests last passed on" in r.stderr
+    assert verify(repo) == 0
+    assert git_commit(repo, "-m", "tested").returncode == 0
+
+
+def test_git_itself_judges_commit_dash_a_on_what_it_will_record(repo):
+    sh(repo, "config", "core.hooksPath", str(GITHOOKS))
+    change(repo, stage=False)
+    assert verify(repo) == 0
+    assert git_commit(repo, "-a", "-m", "tested, committed with -a").returncode == 0
+    change(repo, text="VALUE = 3\n", stage=False)
+    assert git_commit(repo, "-a", "-m", "changed after").returncode != 0
+
+
+def test_git_s_hook_leaves_a_project_the_factory_did_not_build_alone(repo):
+    (repo / ".factory").unlink()
+    sh(repo, "add", "-A")
+    sh(repo, "config", "core.hooksPath", str(GITHOOKS))
+    change(repo)
+    assert git_commit(repo, "-m", "not a factory project").returncode == 0

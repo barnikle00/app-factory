@@ -93,7 +93,13 @@ rsync -a --exclude README.md --exclude .venv --exclude __pycache__ ${CLAUDE_PLUG
 grep -rl factory-app $P --include='*.toml' --include='*.yml' --include='*.py' | xargs perl -pi -e "s/factory-app/$NAME/g"
 cp ${CLAUDE_PLUGIN_ROOT}/foundation/tooling/realdb.py $P/tests/realdb.py
 
-# 1b. A language profile — only when the design says the app is in that language (today:
+# 1b. The commit lock run by git itself, so a commit made outside Claude Code (Codex, another tool,
+#     a terminal) is checked too. A project that will also be built in cloud sessions keeps its own
+#     copy of the factory's scripts and githooks (factory/githooks) and sets the path in its cloud
+#     setup: a cloud thread runs no Claude Code hooks at all, so git's hook is the only lock there.
+git -C $P init -q 2>/dev/null; git -C $P config core.hooksPath "${CLAUDE_PLUGIN_ROOT}/githooks"
+
+# 1c. A language profile — only when the design says the app is in that language (today:
 #     persian; leave PROFILE empty for English / left-to-right). It replaces the pages, the text
 #     helpers and the sample tests, and adds its own dependency lines. Read its README first.
 #     --checksum matters: in a fresh clone every file has the same timestamp, and rsync's default

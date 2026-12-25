@@ -47,7 +47,7 @@ on it; business definitions that an admin edits are a separate thing and live in
     {
       "pattern": "[\"']https?://[^\"'\\s]+[\"']",
       "except": ["app/core/config.py", "app/**/config.py", "app/**/settings.py"],
-      "message": "An address in code can only change with a deploy. Make it a settings field (e.g. manshoor_api_base_url) and read it from settings."
+      "message": "An address in code can only change with a deploy. Make it a settings field (e.g. crm_api_base_url) and read it from settings."
     }
   ],
   "review": [

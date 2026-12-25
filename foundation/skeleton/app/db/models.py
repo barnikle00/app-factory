@@ -5,13 +5,14 @@ write them, each in its own migration (ADR 0001).
 - `colleague` — who may sign in, and with which role
 - `switch` — what the app is allowed to do right now; every one is off until a person turns it on
 - `guard_state` — each outside target's write count and breaker (ADR 0010)
+- `preview_write` — the writes the app would have made while a target is in preview (/preview)
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Integer, MetaData, String
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Integer, MetaData, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Explicit names, so a contract migration can drop exactly what an expand migration created.
@@ -66,3 +67,14 @@ class GuardState(Base):
     repeats: Mapped[dict] = mapped_column(JSON, default=dict)
     breaker_reason: Mapped[str | None] = mapped_column(String(255))
     breaker_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PreviewWrite(Base):
+    __tablename__ = "preview_write"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    target: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(255))
+    # What it would have done, in words a person checks: «Ada -> the Hot leads folder»
+    summary: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

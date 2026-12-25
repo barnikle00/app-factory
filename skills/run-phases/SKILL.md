@@ -36,7 +36,8 @@ Check these first, in order. A missing one is a **stop**, not something to impro
 1. **A spec exists.** `<project>/SPEC.md`. No spec → this project has never been
    through `design-task` / `build-spec`. Say so and stop.
 2. **A phase register exists**, and it is the single place phase numbers are allocated
-   (`PROGRESS.md`). Read it before choosing anything — never infer the next number from
+   (`PROGRESS.md`; its «Last allocated phase: NN» line when finished rows were moved to a history
+   file). Read it before choosing anything — never infer the next number from
    `_prompts/`, from `SPEC.md`'s `<phases>`, or from the newest report. Those three disagree
    routinely and it has already cost a full round trip.
 3. **A verification command exists and is written down.** The project must state how its
@@ -81,7 +82,7 @@ so never claim you are pacing against it.** Design for the interruption instead:
 mechanism below exists so that being killed costs one phase at most, never a broken tree and
 never a lost thread.
 
-**Know which limit you are up against — they pull in opposite directions.** the usual
+**Know which limit you are up against — they pull in opposite directions.** The usual
 one is the **usage quota** ("limit reached, come back at HH:MM"), not the context window. That
 matters, because per-phase subagents *help* the context window and *cost more* against the
 quota: a cold subagent pays full price for every file it opens, while a single long session
@@ -95,14 +96,17 @@ expensive thing in this skill.
   record the state and report. Keeping the orchestrator lean is not a nicety; it is what makes
   a run reportable after a failure.
 - **Resuming after a quota reset must be nearly free.** The user will come back hours later. The
-  restart reads `STATE.md`, `git log`, and the register — and re-runs the verification command.
+  restart reads the top of `PROGRESS.md` (its `## Resume` block and the register) and `git log`, and
+  re-runs the verification command.
   It does **not** re-read the codebase to "get oriented". If resuming costs a quarter of the
   fresh budget, the run never catches up.
 - **A commit is the only safe point.** Between commits, assume everything is disposable. Never
   start a phase whose work cannot be committed as a unit.
-- **Write `STATE.md` BEFORE starting each phase**, not after: which phases are done and at
-  which commits, which phase is about to start, and the exact verification command. Written
-  after the fact, it is exactly the file that is missing when you need it.
+- **Write the resume note BEFORE starting each phase**, not after: which phases are done and at
+  which commits, which phase is about to start, and the exact verification command. It lives in a
+  `## Resume` block at the top of the project's `PROGRESS.md`, **replaced each time, never
+  appended** — a resume file that grows into a diary is one nobody can resume from. Written after
+  the fact, it is exactly the note that is missing when you need it.
 - **An oversized phase is a spec problem — say so instead of pushing through.** If a phase
   cannot plausibly be built and verified inside one subagent, stop and tell the user it needs
   splitting. A phase that repeatedly dies half-built is the single most expensive failure mode
@@ -111,7 +115,7 @@ expensive thing in this skill.
   so** — never rush to a finish it cannot verify. An unverified "done" is worse than an honest
   stop, because the register then lies and the next phase builds on it.
 - **Stopping early is a success, not a failure.** Ending cleanly at phase 3 of 5 with three
-  green commits and an accurate `STATE.md` is a good run. Being killed at phase 4 with a dirty
+  green commits and an accurate resume note is a good run. Being killed at phase 4 with a dirty
   tree and a stale register is the outcome all of this exists to prevent.
 
 ## The per-phase loop
@@ -261,7 +265,7 @@ and leave the tree uncommitted for the user to look at.
 
 **3b — Review against the design, by someone who did not write it — factory projects with a
 `TRACE.md`.** Green tests prove the code agrees with its own tests, and the builder wrote both, so a
-misreading of the design passes both. the first factory app went eighteen phases like that and its final
+misreading of the design passes both. The first factory app went eighteen phases like that and its final
 check found about 45 places where the code did not do what the design says — a pause button that
 did not pause, a detector replacement that silently broke every folder using it.
 
@@ -281,6 +285,16 @@ makes the phase `partial`: one retry (2b) whose criteria are those lines, verbat
 review costs one small subagent per phase — it sees one phase's rows and changed files, not the
 project — and it is the cheapest place this drift will ever be caught.
 
+**Say where you are working.** At the start of the run, `${CLAUDE_PLUGIN_ROOT}/scripts/busy.py claim
+<project> "run-phases <first>-<last>"`; at every stop, `busy.py release <project>`. Every other
+session's start brief then names the project as busy. If the brief at *your* start names this
+project as busy, another session is in it — tell the user and do not start.
+
+**The review runs on every phase that is committed, the last one of a run included.** One app's
+phase was committed unreviewed because the run's cap was used up; the cap counts builder attempts,
+never reviews. No cap left for a retry → commit, and the findings go into the run report as the
+first thing the next run fixes.
+
 **3c — Audit the phase for half-done work, before the commit.** Green gates cannot see work that
 only *reads* as finished. The reviewer in 3b (or, with no `TRACE.md`, a fresh subagent given the
 same checklist) checks, and reports as `MISMATCHES`:
@@ -296,6 +310,20 @@ same checklist) checks, and reports as `MISMATCHES`:
 - the real SQL ran against a real database (`realdb_url`), because fakes prove the logic and never
   the queries.
 
+**3d — Review the code itself, the same way — every project with tests, factory or not.** 3b asks
+"is this the design?" and 3c "is it finished?"; this asks "is this code right, safe and small?" —
+final checks found two writers racing, an id shared between channels, a run that kept charging
+after it was abandoned. Spawn a **second fresh reviewer** (never the builder) on the phase's
+uncommitted change: with the ponytail plugin installed it runs the `ponytail-review` skill on
+`uncommitted`; without it, the same order by hand — bug, risk (security, data loss), scale (races,
+a query per row, lists that only grow), missing test on risky logic, speed, lean — each finding
+with a concrete case or not at all. It returns its findings numbered and grouped **Must fix /
+Should fix / Nice to have**, and a last line `Lean: -N lines possible`. **Must fix** makes the phase
+`partial`, exactly like a 3b mismatch (one retry with those findings verbatim as its criteria).
+**Should fix** and **Lean** go into the run report, so the user sees the size each phase could have
+saved, phase by phase, not only at the budget. Where a finding contradicts the locked design, the
+design wins and the finding goes to `UNSURE`.
+
 **4 — Keep the map true, in the same commit.** If the change touches anything the project's
 maintenance rules list (schema, chokepoint, trap, job, role/gate, test procedure…), update
 that document **in the commit that makes the change** — not afterwards. Append the dated
@@ -304,8 +332,9 @@ revision line the project's convention asks for.
 **5 — Commit.** One commit per phase, message naming the phase number and what it did.
 **Never `git push`.** Local history only.
 
-**6 — Record.** Update the register row to done + the commit hash, and refresh `STATE.md`
-so a dead session can resume. Then next phase, fresh context.
+**6 — Record.** Update the register row to done + the commit hash, and replace the `## Resume`
+block so a dead session can resume; the phase's long note goes to `PROGRESS-notes.md`, with any new
+trap's headline in `PROGRESS.md`. Then next phase, fresh context.
 
 ## The eight stop conditions
 
@@ -323,6 +352,15 @@ Stop the run, report where it stopped and why, and leave the tree committed and 
    Halt there and ask — mid-run is exactly when this rule matters most.
 7. **The app crossed its code budget** (`budget-check.py`) — show the user where the lines are
    (its output lists the largest parts) and ask: simplify, or raise the number with a dated revision.
+   **Never put the raise to them alone.** Every budget so far was raised every time it was asked, so a
+   bare "raise?" is a yes, not a choice. Before asking, run one read-only lean review of the whole
+   app: `/ponytail-audit` when ponytail is installed, otherwise a fresh read-only subagent told to
+   find only *lean* findings — dead code, near-copies that must change together, a helper the app
+   already has, abstraction with one use, options nobody sets — each with its file, its line count
+   and the concrete case. Then the two options to pick between, in the user's language, each with its
+   number: "shorten — about N lines go, in one simplify phase: <the three biggest items>" and "raise
+   the limit to M". The simplify phase, if picked, is an ordinary phase with its own prompt, built and
+   verified like any other.
 8. **The phase marked `real run` in the register is committed.** Stop, and put the real run to
    the user in plain words: what will be started where, which real systems it reads, that it
    writes nothing, and how it is undone. On the user's go the app runs **read-only** against them; every
@@ -378,7 +416,8 @@ Assume every run may end without warning. On resume, **establish the real state 
 never from the register alone** — the register is written by the run, so a run that died before
 updating it is exactly the case where it lies.
 
-1. Read `STATE.md` — which phase was about to start.
+1. Read the `## Resume` block of `PROGRESS.md` (an older project: `STATE.md`) — which phase was about to
+   start.
 2. `git log` and `git status` — which phases actually committed, and whether the tree is dirty.
 3. **Re-run the verification command.** This, not the register, is what tells you the code is
    really green.

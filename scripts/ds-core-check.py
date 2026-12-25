@@ -43,7 +43,10 @@ from pathlib import Path
 
 BRAND_WORDS = (
     "pine", "navy", "cream", "amber", "bronze", "sand", "charcoal", "brown", "brass", "stone",
-    "slate", "forest", "graphite", "steel", "mist", "paper",
+    "graphite", "steel", "mist", "paper",
+    # and every brand this copy of the factory ships: brand-<name>.css
+    *(p.stem.removeprefix("brand-") for p in
+      sorted((Path(__file__).resolve().parent.parent / "foundation" / "design").glob("brand-*.css"))),
 )
 
 PHYSICAL = re.compile(

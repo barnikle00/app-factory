@@ -76,9 +76,9 @@ CASES: list[tuple[str, str, str, bool]] = [
     # 0007 — every tunable lives in settings; the settings module itself is the exception
     ("0007", "app/services/sync.py", "    token = os.environ['BOT_TOKEN']", True),
     ("0007", "app/core/config.py", "    token = os.environ['BOT_TOKEN']", False),
-    ("0007", "app/services/sync.py", '    base = "https://api.manshoor.ir/v1/users"', True),
-    ("0007", "app/services/sync.py", "    base = settings.manshoor_api_base_url", False),
-    ("0007", "app/core/config.py", '    manshoor_api_base_url: str = "https://api.manshoor.ir"', False),
+    ("0007", "app/services/sync.py", '    base = "https://api.example.com/v1/users"', True),
+    ("0007", "app/services/sync.py", "    base = settings.crm_api_base_url", False),
+    ("0007", "app/core/config.py", '    crm_api_base_url: str = "https://api.example.com"', False),
     ("0007", "app/services/sync.py", "    # docs: https://core.telegram.org/api/folders", False),
 
     # documentation is not code: the rule must not fire on the file that explains it

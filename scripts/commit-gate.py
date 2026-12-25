@@ -32,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,6 +43,9 @@ from _standins import problems as standin_problems  # noqa: E402
 
 MODE_EXIT = 2
 STAMP = "factory-verified"
+VERIFIED = Path(__file__).resolve().parent / "verified.py"
+# Where the tests may run (verified.py): with this file present on the machine, only a run on the server counts.
+TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
 CONFIG = Path(__file__).resolve().parent.parent / "foundation" / "tooling" / "ruff.toml"
 CODE_SUFFIXES = {".py", ".html", ".jinja", ".jinja2", ".j2", ".css", ".js", ".mjs", ".ts", ".sql",
                  ".toml", ".cfg", ".ini", ".yml", ".yaml", ".json"}
@@ -97,20 +101,47 @@ def main() -> int:
     files = changed_files(repo, all_tracked)
     if not files:
         return 0
+    return report(gather(repo, files, lambda: commit_tree_id(repo, all_tracked)))
 
+
+def git_hook() -> int:
+    """`commit-gate.py --git-hook`, run by git itself as the project's pre-commit hook.
+
+    The Claude Code hook above sees only commits an agent makes through Claude Code here. A
+    cloud session (a repository's hooks do not run in cloud threads), Codex, Antigravity or a person
+    in a terminal commits past it — one app's cloud phases did. Git runs this whatever makes
+    the commit (githooks/pre-commit, wired by `core.hooksPath`). Git has already prepared
+    the index it will record (GIT_INDEX_FILE for `commit -a`), so the tree is `git write-tree`.
+    """
+    repo = toplevel(Path.cwd())
+    if repo is None or not is_factory_project(repo):
+        return 0
+    files = [n for n in git(repo, "diff", "--cached", "--name-only").stdout.splitlines() if n.strip()]
+    if not files:
+        return 0
+    return report(gather(repo, files, lambda: git(repo, "write-tree").stdout.strip()))
+
+
+def gather(repo: Path, files: list[str], tree_id: Callable[[], str]) -> list[str]:
     problems: list[str] = []
 
     if any(Path(f).suffix.lower() in CODE_SUFFIXES for f in files):
         stamp_file = git_dir(repo) / STAMP
         stamp = json.loads(stamp_file.read_text(encoding="utf-8")) if stamp_file.is_file() else None
-        if not stamp or stamp.get("tree") != commit_tree_id(repo, all_tracked):
+        if stamp and stamp.get("tree") == tree_id() and TEST_SERVER.is_file() \
+                and not str(stamp.get("where", "")).startswith("server"):
+            problems.append(
+                "These tests did not run on the test server, and this laptop is not a test location.\n"
+                f"    Run: {VERIFIED} {repo} -- <the project's verification command>\n"
+                "    (it sends the run to the server) — then commit straight away.")
+        elif not stamp or stamp.get("tree") != tree_id():
             why = ("the tests have never been recorded as passing here" if not stamp else
                    "something changed after the last passing test run, or not everything that was "
                    "tested is staged")
             pending = git(repo, "status", "--porcelain").stdout.splitlines()[:8]
             problems.append(
                 "What you are committing is not what the tests last passed on — " + why + ".\n"
-                f"    Run: {Path(__file__).resolve().parent / 'verified.py'} {repo} -- <the project's verification command>\n"
+                f"    Run: {VERIFIED} {repo} -- <the project's verification command>\n"
                 "    then commit straight away, changing nothing in between."
                 + ("\n    Working tree right now:\n      " + "\n      ".join(pending) if pending else ""))
 
@@ -129,6 +160,7 @@ def main() -> int:
     for f in files:
         if MIGRATION.search(f) and (repo / f).is_file():
             text = (repo / f).read_text(encoding="utf-8", errors="replace")
+            text = text.split("def downgrade", 1)[0]  # a tested way back is not a contract step
             if ADDS.search(text) and DROPS.search(text):
                 problems.append(
                     f"{f} both adds a shape and removes one. ADR 0001: expand, migrate, then contract — "
@@ -137,7 +169,10 @@ def main() -> int:
 
     if any(Path(f).suffix.lower() in CODE_SUFFIXES or Path(f).name == "PROGRESS.md" for f in files):
         problems.extend(standin_problems(repo))
+    return problems
 
+
+def report(problems: list[str]) -> int:
     if not problems:
         return 0
     print("Commit refused — this is a factory project, and the commit lock found:\n\n- "
@@ -146,4 +181,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(git_hook() if sys.argv[1:] == ["--git-hook"] else main())

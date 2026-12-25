@@ -1,0 +1,13 @@
+#!/bin/sh
+# The factory's commit lock, run by git itself — whatever makes the commit: Claude Code, a cloud
+# session, Codex, Antigravity or a person in a terminal. Wired per project with
+#   git config core.hooksPath <this folder>
+# (build-spec step 0 does it; a project that vendors the factory as factory/ points at
+# factory/githooks). Outside a factory project commit-gate.py says nothing and lets it through.
+here=$(cd "$(dirname "$0")" && pwd)
+gate="$here/../scripts/commit-gate.py"
+if [ ! -f "$gate" ]; then
+  echo "factory commit lock: $gate is missing — the commit is refused rather than let through unchecked." >&2
+  exit 1
+fi
+exec "$here/../scripts/py" "$gate" --git-hook
