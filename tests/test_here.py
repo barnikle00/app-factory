@@ -16,6 +16,12 @@ def test_a_windows_path_has_one_place_on_a_linux_server():
     assert _here.posix_path(PurePosixPath("/home/me/shop")) == "/home/me/shop"
 
 
+def test_a_path_from_git_s_shell_is_read_as_a_windows_path():
+    assert _here.local_path("/c/work/shop", windows=True) == "C:/work/shop"
+    assert _here.local_path(r"C:\work\shop", windows=True) == r"C:\work\shop"
+    assert _here.local_path("/c/work/shop", windows=False) == "/c/work/shop"
+
+
 def test_a_verification_command_is_written_once():
     cmd = ["bash", "-c", ".venv/bin/python -m pytest && .venv/bin/ruff check ."]
     assert _here.windows_paths(cmd)[2] == ".venv/Scripts/python -m pytest && .venv/Scripts/ruff check ."

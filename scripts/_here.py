@@ -4,6 +4,7 @@ different programs called bash, and locks files its own way."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path, PureWindowsPath
@@ -41,6 +42,11 @@ def windows_paths(command: list[str]) -> list[str]:
 def posix_path(path: Path | PureWindowsPath) -> str:
     """The path a Linux test server uses for a local one: C:\\work\\shop is /c/work/shop there."""
     return "/" + path.drive.rstrip(":").lower() + path.as_posix()[len(path.drive):] if path.drive else path.as_posix()
+
+
+def local_path(text: str, windows: bool = WINDOWS) -> str:
+    """The path a command names, as this machine's programs know it: Git's shell writes C:\\work as /c/work."""
+    return re.sub(r"^/([A-Za-z])(?=/|$)", lambda m: m[1].upper() + ":", text) if windows else text
 
 
 def lock(fd: int, *, wait: bool) -> bool:

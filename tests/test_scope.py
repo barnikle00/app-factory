@@ -13,6 +13,7 @@ These tests hold both halves of the promise:
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -121,6 +122,7 @@ def test_a_missing_ruff_is_said_out_loud(tmp_path):
     assert r.returncode == 1 and "ruff was not found" in r.stderr and "not a pass" in r.stderr
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such permission; there a script runs through the launcher")
 def test_every_script_a_person_or_a_skill_calls_can_be_run_directly():
     """Skills and hooks call `scripts/<name>.py` by path, so a lost executable bit is a tool that fails."""
     scripts = Path(__file__).resolve().parent.parent / "scripts"

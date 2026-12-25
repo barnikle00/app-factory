@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,8 +13,8 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bash-guard.py"
 
 
-def run(command: str, cwd: Path) -> subprocess.CompletedProcess:
-    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+def run(command: str, cwd: Path, tool: str = "Bash") -> subprocess.CompletedProcess:
+    payload = {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(cwd)}
     return subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(payload),
                           capture_output=True, text=True)
 
@@ -65,7 +66,8 @@ def with_local_rules(tmp_path: Path, rules: dict | None) -> Path:
     """The guard as a workspace would hold it: its own guard-local.json beside the script, or none."""
     copy = tmp_path / "factory" / "scripts" / "bash-guard.py"
     copy.parent.mkdir(parents=True)
-    copy.write_text(SCRIPT.read_text("utf-8"), "utf-8")
+    for f in (SCRIPT, SCRIPT.with_name("_here.py")):
+        (copy.parent / f.name).write_text(f.read_text("utf-8"), "utf-8")
     if rules is not None:
         (copy.parent / "guard-local.json").write_text(json.dumps(rules), "utf-8")
     return copy
@@ -111,6 +113,21 @@ def test_pytest_by_hand_is_refused_in_a_factory_project_when_a_test_server_is_se
     monkeypatch.setenv("FACTORY_TEST_SERVER", str(config))
     r = run(command.format(app=app, other=other), tmp_path)
     assert (r.returncode == 2) is refused, r.stderr
+
+
+def test_a_command_given_to_powershell_is_read_too(tmp_path):
+    (tmp_path / ".factory").write_text("x\n")
+    assert run("docker system prune -a", tmp_path, "PowerShell").returncode == 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the way Git's shell writes a Windows path")
+def test_a_path_as_git_s_shell_writes_it_is_found(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / ".factory").write_text("x\n")
+    (tmp_path / "test-server.json").write_text("{}")
+    monkeypatch.setenv("FACTORY_TEST_SERVER", str(tmp_path / "test-server.json"))
+    assert run(f"cd /{app.drive[0].lower()}{app.as_posix()[2:]} && pytest", tmp_path).returncode == 2
 
 
 def test_pytest_is_free_where_no_test_server_is_set(tmp_path, monkeypatch):

@@ -37,6 +37,9 @@ import shlex
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _here import local_path  # noqa: E402
+
 MODE_EXIT = 2
 
 PRUNE = re.compile(r"\bdocker\s+(?:(?:system|container|volume|image|network|builder)\s+)?prune\b")
@@ -52,7 +55,7 @@ VERIFY_SUITE = re.compile(r"(?:^\s*|[;&|(]\s*|\bpython3?\s+)\.?/?tests/(?:verify
                           r"|(?:^\s*|[;&|(]\s*|\bpython3?\s+)\S*split-tests\.py\b")
 TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
 TRAILER = re.compile(r"co-authored-by\s*:", re.IGNORECASE)
-ABSOLUTE = re.compile(r"(?<![\w.])/[^\s'\";&|()<>]+")
+ABSOLUTE = re.compile(r"(?<![\w.])(?:[A-Za-z]:[\\/]|/)[^\s'\";&|()<>]+")  # /work/shop, C:\work\shop
 LOCAL = Path(__file__).resolve().parent / "guard-local.json"
 VERIFIED = Path(__file__).resolve().parent / "verified.py"
 
@@ -62,7 +65,7 @@ def local_rules() -> dict:
 
 
 def in_factory_project(command: str, cwd: Path, paths: str = "") -> bool:
-    named = [cwd, *map(Path, ABSOLUTE.findall(command))]
+    named = [cwd, *(Path(local_path(p)) for p in ABSOLUTE.findall(command))]
     if any((d / ".factory").is_file() for p in named for d in (p, *p.parents)):
         return True
     return bool(paths) and bool(re.search(paths, command) or re.search(paths, f"{cwd}/"))
@@ -126,7 +129,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    if payload.get("tool_name") not in (None, "Bash"):
+    if payload.get("tool_name") not in (None, "Bash", "PowerShell"):
         return 0
     command = (payload.get("tool_input") or {}).get("command") or ""
     found = problems(command, Path(payload.get("cwd") or "."))

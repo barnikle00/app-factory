@@ -63,6 +63,8 @@ def repo(tmp_path: Path) -> Path:
 @pytest.fixture
 def server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A config naming a «server» whose root is a folder here."""
+    if os.name == "nt":
+        pytest.skip("the stand-in server is this machine, and the server's half is written for Linux")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, body in (("ssh", FAKE_SSH), ("flock", FAKE_FLOCK)):

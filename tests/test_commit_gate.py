@@ -9,6 +9,7 @@ only drops, or miss a commit written as `git -C <repo> commit` or `cd <repo> && 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -39,8 +40,9 @@ def repo(tmp_path: Path) -> Path:
     return r
 
 
-def gate(repo: Path, command: str = "git commit -m change", cwd: Path | None = None) -> tuple[int, str]:
-    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd or repo)}
+def gate(repo: Path, command: str = "git commit -m change", cwd: Path | None = None,
+         tool: str = "Bash") -> tuple[int, str]:
+    payload = {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(cwd or repo)}
     p = subprocess.run([sys.executable, str(SCRIPTS / "commit-gate.py")], input=json.dumps(payload),
                        capture_output=True, text=True)
     return p.returncode, p.stderr
@@ -62,6 +64,18 @@ def test_an_untested_commit_is_refused(repo):
     change(repo)
     code, err = gate(repo)
     assert code == 2 and "not what the tests last passed on" in err and "verified.py" in err
+
+
+def test_a_commit_made_through_powershell_is_refused_too(repo):
+    change(repo)
+    assert gate(repo, tool="PowerShell")[0] == 2
+    assert gate(repo, f"cd {repo}; git commit -m change", repo.parent, "PowerShell")[0] == 2  # its older version has no &&
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the way Git's shell writes a Windows path")
+def test_a_commit_in_a_folder_as_git_s_shell_writes_it_is_refused(repo, tmp_path):
+    change(repo)
+    assert gate(repo, f"cd /{repo.drive[0].lower()}{repo.as_posix()[2:]} && git commit -m change", tmp_path)[0] == 2
 
 
 def test_a_tested_commit_passes(repo):

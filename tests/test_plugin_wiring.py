@@ -11,11 +11,15 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import _here  # noqa: E402
+
 HOOKS = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
 SKILLS = sorted(p.parent for p in (ROOT / "skills").glob("*/SKILL.md"))
 EXPECTED_SKILLS = {"factory-guide", "design-task", "design-architecture", "build-spec",
@@ -26,9 +30,14 @@ def commands(event: str) -> list[str]:
     return [h["command"] for group in HOOKS[event] for h in group["hooks"]]
 
 
+def shell() -> str:
+    """The shell the hooks name (`"shell": "bash"`): on Windows, the one that comes with Git."""
+    return _here.git_bash() if _here.WINDOWS else "/bin/sh"
+
+
 def run_hook(command: str, payload: dict, cwd: Path) -> subprocess.CompletedProcess:
     env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT), "XDG_CACHE_HOME": str(cwd / ".cache")}
-    return subprocess.run(command, shell=True, input=json.dumps(payload), capture_output=True,
+    return subprocess.run([shell(), "-c", command], input=json.dumps(payload), capture_output=True,
                           text=True, env=env, cwd=cwd, timeout=60)
 
 
@@ -102,10 +111,11 @@ def test_the_launcher_refuses_loudly_when_no_python_is_new_enough(tmp_path):
     fake = shim / "python3"
     fake.write_text("#!/bin/sh\nexit 1\n")
     fake.chmod(0o755)
-    r = subprocess.run([str(ROOT / "scripts" / "py"), "-c", "print('ran')"], capture_output=True,
+    launcher = [shell(), str(ROOT / "scripts" / "py"), "-c", "print('ran')"]
+    r = subprocess.run(launcher, capture_output=True,
                        text=True, env={"PATH": str(shim)})  # the shim alone: a newer python3 in /usr/bin (any Linux) must not be found
     assert r.returncode == 1 and "did NOT run" in r.stderr and "not a pass" in r.stderr
-    ok = subprocess.run([str(ROOT / "scripts" / "py"), "-c", "print('ran')"], capture_output=True, text=True)
+    ok = subprocess.run(launcher, capture_output=True, text=True)
     assert ok.returncode == 0 and ok.stdout.strip() == "ran"
 
 

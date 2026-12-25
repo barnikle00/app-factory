@@ -37,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import commit_tree_id, git, git_dir, has_head, toplevel  # noqa: E402
+from _here import local_path  # noqa: E402
 from _project import is_factory_project  # noqa: E402
 from _ruff import MISSING, find_ruff  # noqa: E402
 from _standins import problems as standin_problems  # noqa: E402
@@ -51,7 +52,7 @@ CODE_SUFFIXES = {".py", ".html", ".jinja", ".jinja2", ".j2", ".css", ".js", ".mj
                  ".toml", ".cfg", ".ini", ".yml", ".yaml", ".json"}
 
 GIT_COMMIT = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?git((?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*)\s+commit\b")
-CD = re.compile(r"(?:^|[;&]\s*)cd\s+(\S+)\s*&&")
+CD = re.compile(r"(?:^|[;&]\s*)cd\s+([^\s;]+)\s*(?:&&|;)")
 MIGRATION = re.compile(r"(?:^|/)(?:alembic|migrations)/versions/[^/]+\.py$")
 ADDS = re.compile(r"\bop\.(?:add_column|create_table|create_index|create_foreign_key|create_unique_constraint)\s*\(")
 DROPS = re.compile(r"\bop\.(?:drop_column|drop_table|drop_constraint|drop_index)\s*\(")
@@ -65,10 +66,10 @@ def target(command: str, cwd: str | None) -> tuple[Path, bool] | None:
     base = Path(cwd or os.getcwd())
     cds = [c.group(1).strip("'\"") for c in CD.finditer(command[: m.start() + 1])]
     if cds:
-        base = (base / os.path.expanduser(cds[-1])).resolve()
+        base = (base / local_path(os.path.expanduser(cds[-1]))).resolve()
     dash_c = re.search(r"-C\s+(\S+)", m.group(1) or "")
     if dash_c:
-        base = (base / os.path.expanduser(dash_c.group(1).strip("'\""))).resolve()
+        base = (base / local_path(os.path.expanduser(dash_c.group(1).strip("'\"")))).resolve()
     head = re.split(r"\s-m\b|\s--message\b|\s-F\b|\s--file\b|[\"'$\n;&|]", command[m.end():], maxsplit=1)[0]
     all_tracked = bool(re.search(r"(?:^|\s)(?:--all|-[A-Za-z]*a[A-Za-z]*)(?=\s|$)", head))
     return base, all_tracked
@@ -89,7 +90,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    if payload.get("tool_name") not in (None, "Bash"):
+    if payload.get("tool_name") not in (None, "Bash", "PowerShell"):
         return 0
     found = target((payload.get("tool_input") or {}).get("command") or "", payload.get("cwd"))
     if not found or not found[0].is_dir():
