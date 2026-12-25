@@ -22,7 +22,8 @@ explain, ask, and install.
 ## If you are an agent and someone gave you this address
 
 They want to build an app, and most people who come here are not programmers. Speak their language, in plain words,
-one step at a time, and install nothing before their yes.
+one step at a time, and install nothing before their yes. If their first message already says "install it", still tell
+them points 2 to 4 first, and wait.
 
 1. **Say what it is, in a few lines.** They describe an app; the factory interviews them, shows a prototype they can
    click, and builds only after they have locked the design. It builds in small steps, each tested before it counts, and
@@ -40,8 +41,8 @@ one step at a time, and install nothing before their yes.
      one); the factory names each and how to get it.
 4. **Check the computer.** This must be Claude Code: the checks are its hooks. If you are another agent, say so and send
    them to <https://code.claude.com>; do not copy the skills out and imitate the process. Then `git --version`, and a
-   Python 3.11 or newer (`python3 --version`; on Windows `python --version`). On Windows, say that it is not yet proven
-   there, and that it needs Git for Windows.
+   Python 3.11 or newer (`python3 --version`; on Windows `python --version`). On Windows it also needs
+   Git for Windows; say that Windows is new here (*What it is for*, below).
 5. **After their yes, install it**, in the shell, and look that it is there:
 
    ```bash
@@ -60,7 +61,8 @@ one step at a time, and install nothing before their yes.
    /app-factory:design-task <their app, in two or three sentences: who uses it, for what, in which language>
    ```
 
-   Say what comes then: questions and a prototype, not code. Nothing is built until they lock the design.
+   Say what comes then: questions and a prototype, not code. Nothing is built until they lock the design. The words
+   under *Use* need not be typed as they stand: they can say the same in their own language.
 
 Do not start designing or building the app yourself in this session.
 
@@ -72,9 +74,10 @@ Read **[GETTING-STARTED.md](GETTING-STARTED.md)** — the first hour, what "work
 
 Server-rendered **web apps in Python** — FastAPI, PostgreSQL, Jinja templates: panels, dashboards,
 internal tools, bots with an admin side. The starter kit, the library list, the decision records and
-the hooks all assume that. It runs on **macOS and Linux** (git, Python 3.11+; Docker for
-the real-database tests). **Windows is prepared but not yet proven on a real machine**: it needs Git for Windows,
-whose own shell runs the hooks. **Without Docker**, on any system, the data tests can use a PostgreSQL installed on the
+the hooks all assume that. It runs on **macOS, Linux and Windows** (git, Python 3.11+; Docker for
+the real-database tests). **Windows is new:** it needs Git for Windows, whose own shell runs the hooks. The factory's tests
+pass there since 26 December 2026, with an installed PostgreSQL; nobody has yet built a whole app on it, and Docker Desktop and
+a separate test server have not been tried from Windows. **Without Docker**, on any system, the data tests can use a PostgreSQL installed on the
 computer: set `REALDB_ADMIN_URL` to its superuser's address, `postgresql://postgres:<password>@127.0.0.1:5432/postgres`.
 Each run makes databases of its own there and drops them.
 

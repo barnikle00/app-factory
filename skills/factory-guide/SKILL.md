@@ -44,9 +44,9 @@ mode, then `build-spec`.
 
 It builds **server-rendered web apps in Python** (FastAPI, PostgreSQL, Jinja templates, a small
 amount of JavaScript): panels, dashboards, internal tools, bots with an admin side. The starter kit,
-the stack list, the decision records and the hooks assume that. It runs on **macOS and Linux**
-(git, Python 3.11+; Docker for the real-database tests). **Windows is prepared, not yet proven**: say so to a user on it, and
-run the doctor first. It needs Git for Windows, whose bash runs the hooks.
+the stack list, the decision records and the hooks assume that. It runs on **macOS, Linux and Windows**
+(git, Python 3.11+; Docker for the real-database tests). **Windows is new**: its tests pass there, but no whole app has been
+built on it yet. Say so to a user on it, and run the doctor first. It needs Git for Windows, whose bash runs the hooks.
 
 **No test server is needed.** The tests run on the user's own computer, in as many parts as it can carry. A server of
 their own is an option (README, *What it is for*); never ask for one, and never call the factory limited without it.
