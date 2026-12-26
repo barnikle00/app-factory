@@ -60,6 +60,31 @@ def test_the_marker_the_lock_and_the_name_arrive(tmp_path):
     assert not (project / "README.md").exists() and (project / ".gitattributes").is_file()
 
 
+def test_a_new_app_runs_no_test_where_a_test_server_is_configured(tmp_path, monkeypatch):
+    project = tmp_path / "shop"
+    assert run(ROOT, project, "--no-check").returncode == 0
+    (project / "probe").mkdir()
+    (project / "probe" / "test_probe.py").write_text("def test_it():\n    pass\n")
+    def pytest_there() -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "probe"], cwd=project, capture_output=True, text=True)
+
+    assert pytest_there().returncode == 0  # no test server: free, as everywhere else
+    server = tmp_path / "test-server.json"
+    server.write_text("{}")
+    monkeypatch.setenv("FACTORY_TEST_SERVER", str(server))
+    r = pytest_there()
+    assert r.returncode == 4 and "not a test location" in r.stdout + r.stderr
+
+
+def test_step_zero_sends_its_proof_to_the_test_server(tmp_path, monkeypatch):
+    server = tmp_path / "test-server.json"
+    server.write_text('{"host": "nobody@192.0.2.1"}')
+    monkeypatch.setenv("FACTORY_TEST_SERVER", str(server))
+    monkeypatch.setenv("FACTORY_SSH", "false")  # it cannot be reached: nothing may run here instead
+    r = run(ROOT, tmp_path / "shop")
+    assert r.returncode == 3 and "NOT RUN" in r.stderr and not (tmp_path / "shop" / ".venv").exists()
+
+
 def test_an_existing_app_is_refused_and_not_touched(tmp_path):
     (tmp_path / "requirements.txt").write_text("django\n")
     r = run(ROOT, tmp_path, "--no-check")

@@ -21,10 +21,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import git, toplevel  # noqa: E402
+from _here import test_server_file  # noqa: E402
 from busy import busy_under  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
+TEST_SERVER = test_server_file()
 
 BRIEF = """Factory projects here: {projects}. In those projects only:
 - Commits are locked: the verification command must have passed on exactly the tree being

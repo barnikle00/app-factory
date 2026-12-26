@@ -13,6 +13,24 @@ sys.path.insert(0, str(SCRIPTS))
 import _here  # noqa: E402
 
 
+def test_a_home_of_its_own_does_not_hide_the_test_server(tmp_path, monkeypatch):
+    """A bot's shell had one: no lock saw the test server, and its tests would have run on the laptop."""
+    monkeypatch.delenv("FACTORY_TEST_SERVER")
+    own, real = tmp_path / "bot", tmp_path / "me"
+    monkeypatch.setattr(Path, "home", lambda: own)
+    assert _here.test_server_file(str(real)) == own / ".config/factory/test-server.json"  # none anywhere
+    named = real / ".config/factory/test-server.json"
+    named.parent.mkdir(parents=True)
+    named.write_text("{}")
+    assert _here.test_server_file(str(real)) == named
+
+
+@pytest.mark.parametrize("script", ["bash-guard.py", "commit-gate.py", "verified.py", "factory-brief.py", "scaffold.py"])
+def test_every_lock_asks_the_same_place(script):
+    text = (SCRIPTS / script).read_text(encoding="utf-8")
+    assert "test_server_file()" in text and "Path.home()" not in text
+
+
 def test_a_windows_path_has_one_place_on_a_linux_server():
     assert _here.posix_path(PureWindowsPath(r"C:\work\shop")) == "/c/work/shop"
     assert _here.posix_path(PurePosixPath("/home/me/shop")) == "/home/me/shop"

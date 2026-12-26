@@ -3,6 +3,7 @@ different programs called bash, and locks files its own way."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -14,6 +15,22 @@ from typing import TypeVar
 
 WINDOWS = os.name == "nt"
 T = TypeVar("T")
+
+
+def test_server_file(account_home: str | None = None) -> Path:
+    """Where this machine names its test server (it may not exist). An agent's shell can have a HOME of its own;
+    looking only there, a machine with a test server passes for one without, and the tests run on it."""
+    if named := os.environ.get("FACTORY_TEST_SERVER"):
+        return Path(named)
+    homes = [Path.home()]
+    if account_home is None and not WINDOWS:
+        import pwd
+        with contextlib.suppress(KeyError):  # a container's user may have no entry
+            account_home = pwd.getpwuid(os.getuid()).pw_dir
+    if account_home:
+        homes.append(Path(account_home))
+    files = [h / ".config/factory/test-server.json" for h in homes]
+    return next((f for f in files if f.is_file()), files[0])
 
 
 def venv_bin(project: Path) -> Path:

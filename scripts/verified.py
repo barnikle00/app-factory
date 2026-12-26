@@ -50,10 +50,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import git, git_dir, toplevel, working_tree_id  # noqa: E402
-from _here import lock, posix_path, runnable  # noqa: E402
+from _here import lock, posix_path, runnable, test_server_file  # noqa: E402
 
 STAMP = "factory-verified"
-CONFIG = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
+CONFIG = test_server_file()
 SSH = os.environ.get("FACTORY_SSH", "ssh")
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=4", "-o", "StrictHostKeyChecking=accept-new"]

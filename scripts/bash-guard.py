@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _here import local_path  # noqa: E402
+from _here import local_path, test_server_file  # noqa: E402
 
 MODE_EXIT = 2
 
@@ -53,7 +53,7 @@ GIT_COMMIT = re.compile(r"\bgit\b[^;&|\n]*\bcommit\b")
 PYTEST = re.compile(r"(?:^\s*|[;&|(]\s*|\bpython3?(?:\.\d+)?\s+-m\s+|\S/)pytest\b(?!\.ini)")
 VERIFY_SUITE = re.compile(r"(?:^\s*|[;&|(]\s*|\bpython3?\s+)\.?/?tests/(?:verify_|browser_|gate_)\w*\.py\b"
                           r"|(?:^\s*|[;&|(]\s*|\bpython3?\s+)\S*split-tests\.py\b")
-TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
+TEST_SERVER = test_server_file()
 TRAILER = re.compile(r"co-authored-by\s*:", re.IGNORECASE)
 ABSOLUTE = re.compile(r"(?<![\w.])(?:[A-Za-z]:[\\/]|/)[^\s'\";&|()<>]+")  # /work/shop, C:\work\shop
 LOCAL = Path(__file__).resolve().parent / "guard-local.json"

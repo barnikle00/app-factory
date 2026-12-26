@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _here import venv_bin  # noqa: E402
+from _here import test_server_file, venv_bin  # noqa: E402
 
 FOUNDATION = ROOT / "foundation"
 KIT = FOUNDATION / "skeleton"
@@ -78,11 +78,14 @@ def lay_down(project: Path, name: str, profile: str | None) -> None:
 def prove(project: Path) -> int:
     """The kit's own suite, on a real database, before a line of the app is written."""
     where = venv_bin(project)
-    for cmd in (["uv", "venv", "-q", "-p", "3.11", ".venv"],
-                ["uv", "pip", "install", "-q", "-p", ".venv", "-r", "requirements-dev.txt"],  # the folder: uv on Windows does not find `python` without .exe
-                [str(where / "python"), "-m", "pytest", "-q"],
-                [str(where / "ruff"), "check", "."],
-                [str(where / "pyrefly"), "check"]):
+    here = [["uv", "venv", "-q", "-p", "3.11", ".venv"],
+            ["uv", "pip", "install", "-q", "-p", ".venv", "-r", "requirements-dev.txt"],  # the folder: uv on Windows does not find `python` without .exe
+            [str(where / "python"), "-m", "pytest", "-q"],
+            [str(where / "ruff"), "check", "."],
+            [str(where / "pyrefly"), "check"]]
+    on_server = [[sys.executable, str(ROOT / "scripts" / "verified.py"), "--try", str(project), "--", "sh", "-c",
+                  ".venv/bin/python -m pytest -q && .venv/bin/ruff check . && .venv/bin/pyrefly check"]]
+    for cmd in on_server if test_server_file().is_file() else here:  # a machine with a test server runs no tests itself
         code = subprocess.run(cmd, cwd=project).returncode
         if code:
             print(f"\nNOT PROVEN: `{' '.join(cmd)}` failed. The kit is laid down but not green; fix this first.", file=sys.stderr)

@@ -39,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import commit_tree_id, git, git_dir, has_head, toplevel  # noqa: E402
-from _here import local_path  # noqa: E402
+from _here import local_path, test_server_file  # noqa: E402
 from _project import is_factory_project, is_locked_project  # noqa: E402
 from _ruff import MISSING, find_ruff, wanted  # noqa: E402
 from _standins import problems as standin_problems  # noqa: E402
@@ -48,7 +48,7 @@ MODE_EXIT = 2
 STAMP = "factory-verified"
 VERIFIED = (Path(__file__).resolve().parent / "verified.py").as_posix()  # shown to the agent; its shell eats a backslash
 # Where the tests may run (verified.py): with this file present on the machine, only a run on the server counts.
-TEST_SERVER = Path(os.environ.get("FACTORY_TEST_SERVER", Path.home() / ".config/factory/test-server.json"))
+TEST_SERVER = test_server_file()
 CONFIG = Path(__file__).resolve().parent.parent / "foundation" / "tooling" / "ruff.toml"
 CODE_SUFFIXES = {".py", ".html", ".jinja", ".jinja2", ".j2", ".css", ".js", ".mjs", ".ts", ".sql",
                  ".toml", ".cfg", ".ini", ".yml", ".yaml", ".json"}
