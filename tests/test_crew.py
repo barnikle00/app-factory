@@ -41,6 +41,8 @@ if prompt.startswith("Build phase"):
     if what == "offline": (copy / f"p{n}.py").write_text("half\n"); print("There was a network issue connecting to the server"); sys.exit(1)
     if what == "ask": pathlib.Path(re.search(r"write the question to (\S+)", prompt)[1]).write_text("Red or blue?"); sys.exit(0)
     if what == "sleep": time.sleep(60)
+    late = time.monotonic() + 60
+    while what == "together" and "start 02-build-1" not in (here / "said.txt").read_text() and time.monotonic() < late: time.sleep(0.05)
     time.sleep(0.3)
     notes = pathlib.Path(re.search(r"belongs there to (\S+?\.md):", prompt)[1])
     found = re.search(r"must be repaired is in (\S+?\.md):", prompt)
@@ -155,6 +157,7 @@ def log(world: Path) -> str:
 
 
 def test_independent_phases_are_built_at_once_and_land_one_at_a_time(world):
+    move(world, "build-01", "together")  # 01 ends only after 02 began: a slow machine opens the second copy later than a stand-in builds
     start(world)
     s = finish(world)
     assert sorted(s["built"]) == [1, 2, 3, 4] and s["ended"] == "every phase is built", log(world)
