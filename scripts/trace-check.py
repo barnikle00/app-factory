@@ -304,7 +304,7 @@ def check(project: Path, trace: Path, stage: str, base_url: str | None, cookie: 
         gaps.append(f"button «{label}» in the prototype has no row")
 
     if proto and not labelled and not any(r["id"].startswith("B-") for r in rows):
-        gaps.append(f"no button could be read in {proto.relative_to(project)} (a script draws them?) — add a B- row for each by hand")
+        gaps.append(f"no button could be read in {proto.relative_to(project).as_posix()} (a script draws them?) — add a B- row for each by hand")
 
     for r in rows:
         where = f"{trace.name}:{r['_line']} {r['id'] or '(no id)'}"

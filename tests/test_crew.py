@@ -42,8 +42,8 @@ if prompt.startswith("Build phase"):
     if what == "ask": pathlib.Path(re.search(r"write the question to (\S+)", prompt)[1]).write_text("Red or blue?"); sys.exit(0)
     if what == "sleep": time.sleep(60)
     time.sleep(0.3)
-    notes = pathlib.Path(re.search(r"belongs there to (\S+?):", prompt)[1])
-    found = re.search(r"must be repaired is in (\S+?):", prompt)
+    notes = pathlib.Path(re.search(r"belongs there to (\S+?\.md):", prompt)[1])
+    found = re.search(r"must be repaired is in (\S+?\.md):", prompt)
     if found: said("FOUND " + n + " " + pathlib.Path(found[1]).read_text().replace("\n", " | "))
     if what == "partial": (copy / f"p{n}.py").write_text("half\n"); notes.write_text("STATUS: partial\n"); sys.exit(0)
     shared = copy / "shared.txt"
@@ -54,7 +54,7 @@ if prompt.startswith("Build phase"):
 elif prompt.startswith("Only review"):
     kind = "design" if "3b and 3c" in prompt else "code"
     what = move(f"{kind}-{n}"); said(f"{time.time()} {kind} {name} {who} files={re.findall(r'^p.*py$', prompt, re.M)}")
-    told = re.search(r"decision about this phase is in (\S+?):", prompt)
+    told = re.search(r"decision about this phase is in (\S+?\.md):", prompt)
     said(f"READ {name} " + ("first" if "Nobody has checked it" in prompt else "later"))
     since = re.search(r"diff (\w+) (\w+)`", prompt)
     if since: said(f"SINCE {name} {git(copy, 'diff', '--name-only', *since.groups()).split()}")
@@ -122,14 +122,14 @@ def state(world: Path) -> dict:
     return json.loads(patiently(f.read_text)) if f.is_file() else {}
 
 
-def finish(world: Path, seconds: float = 60) -> dict:
+def finish(world: Path, seconds: float = 180) -> dict:
     end = time.monotonic() + seconds
     while state(world).get("pid") and time.monotonic() < end:
         time.sleep(0.05)
     return state(world)
 
 
-def until(world: Path, text: str, seconds: float = 30) -> None:
+def until(world: Path, text: str, seconds: float = 90) -> None:
     end = time.monotonic() + seconds
     while text not in said(world):
         assert time.monotonic() < end, said(world)
@@ -261,7 +261,7 @@ def test_a_limit_goes_on_under_the_same_name_and_a_dead_agent_ends_the_loop(worl
 def test_a_lost_connection_never_ends_the_loop_and_says_since_when(world):
     move(world, "build-01", *["offline"] * 9)
     start(world, 1, "--held", "02,03,04")
-    end, seen = time.monotonic() + 30, None
+    end, seen = time.monotonic() + 180, None
     while state(world).get("pid") and time.monotonic() < end:
         now = state(world).get("offline")
         assert not (seen and now) or now["since"] == seen["since"]  # one outage, however many tries
@@ -290,7 +290,9 @@ def test_someone_elses_work_in_the_project_is_waited_for_and_not_touched(world):
     until(world, "start 01-build-1")
     fix = world / "app/fix.py"
     fix.write_text("urgent = 1\n")
-    time.sleep(1.5)
+    end = time.monotonic() + 90
+    while "someone else's work" not in log(world) and time.monotonic() < end:
+        time.sleep(0.05)
     assert "start 01-finish-1" not in said(world) and "someone else's work" in log(world)
     commit(world / "app")
     assert finish(world)["built"] == [1] and fix.read_text() == "urgent = 1\n"

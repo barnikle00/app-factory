@@ -139,8 +139,9 @@ def alive(pid: int | None) -> bool:
         return False
     except PermissionError:
         return True
-    # After a restart of the machine the number may be another program's.
-    return "build-loop" in subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
+    # After a restart of the machine the number may be another program's. -ww: Linux cuts the line at 80 letters without it,
+    # and a loop in a long path then passed for one that is off: it could not be stopped, and a second one could start.
+    return "build-loop" in subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
 
 
 def end_tree(proc: subprocess.Popen) -> None:

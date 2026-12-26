@@ -82,7 +82,7 @@ def test_an_open_phase_that_a_commit_names_is_pointed_at(old):
 def test_a_copy_is_never_tested_by_testing_the_original(old):
     assert run("phase-tree.py", "open", str(old), "02").returncode == 0
     copy = old.with_name("old-phase-02")
-    wrong = run("verified.py", "--try", str(copy), "--", "sh", "-c", f"cd {old} && true")
+    wrong = run("verified.py", "--try", str(copy), "--", "sh", "-c", f"cd {old.as_posix()} && true")
     assert wrong.returncode == 2 and "names the original" in wrong.stderr
-    assert run("verified.py", "--try", str(copy), "--", "sh", "-c", f"cd {copy} && test -f main.py").returncode == 0
-    assert run("verified.py", "--try", str(old), "--", "sh", "-c", f"cd {old} && true").returncode == 0
+    assert run("verified.py", "--try", str(copy), "--", "sh", "-c", f"cd {copy.as_posix()} && test -f main.py").returncode == 0
+    assert run("verified.py", "--try", str(old), "--", "sh", "-c", f"cd {old.as_posix()} && true").returncode == 0

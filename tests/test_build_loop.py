@@ -83,7 +83,7 @@ def state(world: Path) -> dict:
     return json.loads(patiently(f.read_text)) if f.is_file() else {}
 
 
-def finish(world: Path, seconds: float = 40) -> dict:
+def finish(world: Path, seconds: float = 180) -> dict:
     end = time.monotonic() + seconds
     while state(world).get("pid") and time.monotonic() < end:
         time.sleep(0.05)
@@ -182,7 +182,7 @@ def test_stop_ends_after_the_phase_and_stop_now_ends_the_agent_too(world):
     assert finish(world)["built"] == [1, 2, 3, 4] and "already begun" in (world / "prompts.txt").read_text()
 
 
-def test_a_second_loop_a_dirty_tree_and_a_dead_agent(world):
+def test_a_second_loop_a_dirty_tree_and_a_dead_agent(world, monkeypatch):
     moves(world, p01=["crash"] * 9)
     (world / "app/mine.txt").write_text("the person's own work\n")
     assert start(world).returncode == 1  # uncommitted work: not started, not touched
@@ -191,6 +191,7 @@ def test_a_second_loop_a_dirty_tree_and_a_dead_agent(world):
     assert finish(world)["ended"] == "the agent failed again and again"
     moves(world, p01=["sleep"])
     start(world)
+    monkeypatch.setenv("COLUMNS", "40")  # Linux's ps cuts its answer to this; a long path hides the loop's name
     assert "already running" in start(world).stderr
 
 

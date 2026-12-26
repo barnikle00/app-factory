@@ -191,7 +191,9 @@ def names_the_original(repo: Path, command: list[str]) -> Path | None:
     main = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or repo / ".git").parent
     if main == repo:
         return None
-    return main if re.search(re.escape(posix_path(main)) + r"(?![\w-])", " ".join(command)) else None
+    said = " ".join(command).replace("\\", "/")  # on Windows a path is written C:\work, C:/work or /c/work
+    names = "|".join(re.escape(p) for p in {posix_path(main), main.as_posix()})
+    return main if re.search(rf"(?:{names})(?![\w-])", said) else None
 
 
 def main(argv: list[str]) -> int:
