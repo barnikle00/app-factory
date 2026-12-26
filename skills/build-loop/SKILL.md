@@ -47,8 +47,9 @@ user's: more at once finishes sooner and empties the usage limit faster. Then ev
 beside the project:
 
 - one agent builds; a program runs the factory's mechanical rules (`phase-check.py`); two other agents review it, the
-  design and the code, and neither has seen the builder's reasoning; what they find goes back to a builder. Three
-  builders at most, then the phase is set aside with its copy kept;
+  design and the code, and neither has seen the builder's reasoning; what they find goes back to a builder,
+  who repairs every place of the same kind, and is reviewed again. Nobody is asked for that. The phase is set aside, with
+  its copy kept, only when the same fault is still there after two repairs, or after five builders;
 - the phases land one at a time: full suite, one commit. Only the very files that were reviewed can land;
 - `--reviewer "<command>"` gives the reviews to another agent or model; without it the same command is used, fresh;
 - `build-loop.py side <project> <N>` changes the number while it runs; 0 starts nothing new;

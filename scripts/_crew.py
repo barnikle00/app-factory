@@ -8,8 +8,9 @@
     review  two other fresh agents read it: is it the design and finished, and is the code right
     finish  landing, one phase at a time: the change goes on the project, paperwork, full suite, one commit
 
-A finding sends the phase back to `build` with the finding as its task, ROUNDS builders at most; then it is
-set aside with its copy kept. A phase is committed only when the very tree the reviewers read is what landed.
+A finding sends the phase back to `build` with the finding as its task. That needs nobody: the phase is set aside,
+with its copy kept, only when the same fault is still there after STUCK repairs, or after ROUNDS builders.
+A phase is committed only when the very tree the reviewers read is what landed.
 Where a phase stands is in `.git/factory-loop/phases/NN.json`, so a loop that died goes on where it was.
 """
 
@@ -30,9 +31,11 @@ import busy
 from _git import git, git_dir, working_tree_id
 
 HERE = Path(__file__).resolve().parent
-ROUNDS = 3  # builders one phase may use: the first, and two that repair what was found
+ROUNDS = 5  # builders one phase may use: the first, and four that repair what was found
+STUCK = 2  # repairs in a row that left the same fault where it was: another one will not find it either
 MOST = 4  # phases at once, whatever was asked: each is an agent, and later its reviewers
 VERDICT = re.compile(r"^\W*VERDICT\W+(pass|fail)\b", re.I | re.M)
+STILL = re.compile(r"^\W*STILL THERE\W+(?!none\b|no\b|nothing\b|n/a\b)\w", re.I | re.M)
 STATUS = re.compile(r"^\W*STATUS\W+(complete|partial|blocked)\b", re.I | re.M)
 
 BUILD = """Build phase {n:02d} of the project {project}, and only that phase, with the skill `run-phases`. You are its builder \
@@ -48,10 +51,15 @@ your recommendation, in the person's language, plain words) and end. Do not choo
 - Never deploy, push, touch production, or make the app's real run against live systems."""
 AGAIN = "- The copy already holds unfinished work of this phase: look at it, keep what is right, and go on from it.\n"
 ANSWER = "- The person's decision about this phase is in {answer}: read it first, and put it in your notes for the project's decisions.\n"
-FINDINGS = "- It was built once and sent back. What must be repaired, and nothing else, is in {findings}: each point is a criterion.\n"
+FINDINGS = """- It was built once and sent back. What must be repaired is in {findings}: each point is a criterion.
+  A point names one place where a rule was broken, not every place. For each: say the rule in one line, look through the whole \
+phase for every other place that can break the same rule (each function, route and message, not only the file named), and repair \
+them together, where they meet if they can meet in one place, with a test for each way in. Write in your notes where you looked \
+and what you found. Repair nothing of another kind.
+"""
 
 DESIGN = """Only review. Change no file, repair nothing, commit nothing. Someone else built phase {n:02d} of {project} in the copy \
-{copy}; nobody has checked it. Do the reviews 3b and 3c of the skill `run-phases` on it: is this what the design says, and is it \
+{copy}. {seen}Do the reviews 3b and 3c of the skill `run-phases` on it: is this what the design says, and is it \
 finished? Read the phase's prompt {prompt}, its trace rows with the design sections and prototype parts they name, and the \
 changed files below. No TRACE.md: the prompt's criteria and 3c alone. Do not read the builder's notes.
 {decided}Changed files:
@@ -59,8 +67,18 @@ changed files below. No TRACE.md: the prompt's criteria and 3c alone. Do not rea
 Answer with the block 3b asks for, both sides quoted. Then one last line, exactly `VERDICT: pass` or `VERDICT: fail`. Any \
 mismatch or unmarked stand-in is a fail; an UNSURE line is not."""
 DECIDED = "The person's decision about this phase is in {answer}: it counts as the design, over the prompt.\n"
+FIRST = """Nobody has checked it. This is the first review and has to be the complete one: what you leave out now costs a whole \
+round later. Before you judge, list for yourself every way in that the change adds or alters (each function, route, form field \
+and job that reads or writes data). Take them one by one: who may call it and with whose ids, what its answer or refusal tells \
+somebody who may not see the thing, what two people at the same moment do to it, and what every other state of the record does to \
+it. When you find a fault, look for the same kind in all the others and report them together. Do not stop at the first faults. \
+Before the verdict, write one line `WENT THROUGH: ` with the names of the ways in you took. """
+LATER = """It was reviewed before and repaired; what was found is in {findings}. First: is each point repaired, and in every \
+place where the same rule can be broken, not only in the one named? Then read what changed since that review (`git -C {copy} \
+diff {before} {tree}`) and what it touches. A real fault that the earlier review missed still counts, as always. If a point is \
+still there after its repair, write before the verdict one line `STILL THERE: ` with the point. """
 CODE = """Only review. Change no file, repair nothing, commit nothing. Someone else built phase {n:02d} of {project} in the copy \
-{copy}; nobody has checked it. Do the review 3d of the skill `run-phases` on its uncommitted change (`git -C {copy} diff HEAD`, \
+{copy}. {seen}Do the review 3d of the skill `run-phases` on its uncommitted change (`git -C {copy} diff HEAD`, \
 and the new files among those below): is the code right, safe and small? Do not read the builder's notes.
 {decided}Changed files:
 {files}
@@ -151,17 +169,18 @@ class Crew:
             return said
         return None
 
-    def back(self, n: int, why: str, found: str) -> str | None:
+    def back(self, n: int, why: str, found: str, still: bool = False) -> str | None:
         """Send the phase back to a builder with what was found, or say it is set aside."""
         known = self.known(n)
-        if known["round"] >= ROUNDS:
-            self.loop.log(f"phase {n:02d}: {why}; {ROUNDS} builders did not finish it")
-            (self.loop.home / "findings" / f"{n:02d}.md").write_text(found.strip() + "\n", "utf-8")
-            self.keep(n, step="build", round=1, sent_back=True)  # as it stands for whoever answers
-            return "aside"
+        stuck = known.get("stuck", 0) + 1 if still else 0
         (self.loop.home / "findings" / f"{n:02d}.md").write_text(found.strip() + "\n", "utf-8")
+        if known["round"] >= ROUNDS or stuck >= STUCK:
+            self.loop.log(f"phase {n:02d}: {why}; " + (f"the same fault is there after {stuck} repairs; " if stuck >= STUCK else "")
+                          + f"{known['round']} builders did not finish it")
+            self.keep(n, step="build", round=1, stuck=0, sent_back=True)  # as it stands for whoever answers
+            return "aside"
         self.loop.log(f"phase {n:02d}: {why}; back to a builder")
-        self.keep(n, step="build", round=known["round"] + 1, sent_back=True)
+        self.keep(n, step="build", round=known["round"] + 1, stuck=stuck, sent_back=True)
         return None
 
     # The steps ------------------------------------------------------------------------------------------------------
@@ -246,6 +265,9 @@ class Crew:
         fields = {"n": n, "project": self.project, "copy": copy, "files": "\n".join(files),
                   "decided": DECIDED.format(answer=answer) if answer.is_file() else "",
                   "prompt": phase.prompt if phase and phase.prompt else "(none: the register row is its text)"}
+        before = known.get("read")  # the tree the last review read; none = nobody has read this phase yet
+        fields["seen"] = LATER.format(findings=self.loop.home / "findings" / f"{n:02d}.md", copy=copy, before=before, tree=tree) \
+            if before and known.get("sent_back") else FIRST
         asked = {"design": DESIGN.format(**fields), "code": CODE.format(**fields)}
         with ThreadPoolExecutor(2) as pool:
             jobs = {k: pool.submit(self.agent, n, lambda t=text: t, f"review-{k}-{known['round']}", lambda s: bool(VERDICT.search(s)), True)
@@ -259,9 +281,11 @@ class Crew:
             # Not what a builder made, and not what anybody reviewed: it goes round again like a finding.
             return self.back(n, "a reviewer changed files", "A reviewer changed files in this copy, which it may not do. Look at "
                              f"`git -C {copy} diff {tree}`, undo what is not part of the phase, and leave the phase complete.")
+        self.keep(n, read=tree)
         failed = [text for text in said.values() if VERDICT.findall(str(text))[-1].lower() == "fail"]
         if failed:
-            return self.back(n, "a review found something", "\n\n---\n\n".join(map(str, failed)))
+            return self.back(n, "a review found something", "\n\n---\n\n".join(map(str, failed)),
+                             still=any(STILL.search(str(text)) for text in failed))
         self.keep(n, step="land", reviewed=tree)
         return None
 

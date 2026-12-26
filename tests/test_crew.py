@@ -42,21 +42,26 @@ if prompt.startswith("Build phase"):
     if what == "sleep": time.sleep(60)
     time.sleep(0.3)
     notes = pathlib.Path(re.search(r"belongs there to (\S+?):", prompt)[1])
-    found = re.search(r"nothing else, is in (\S+?):", prompt)
+    found = re.search(r"must be repaired is in (\S+?):", prompt)
     if found: said("FOUND " + n + " " + pathlib.Path(found[1]).read_text().replace("\n", " | "))
     if what == "partial": (copy / f"p{n}.py").write_text("half\n"); notes.write_text("STATUS: partial\n"); sys.exit(0)
     shared = copy / "shared.txt"
     if what == "shared": shared.write_text(f"phase {n}\n")
+    if found: (copy / "again.txt").open("a").write("repaired\n")
     (copy / f"p{n}.py").write_text(f"x = {n.lstrip('0')}\n"); notes.write_text("STATUS: complete\nregister row done\n")
     said(f"{time.time()} end {name}")
 elif prompt.startswith("Only review"):
     kind = "design" if "3b and 3c" in prompt else "code"
     what = move(f"{kind}-{n}"); said(f"{time.time()} {kind} {name} {who} files={re.findall(r'^p.*py$', prompt, re.M)}")
     told = re.search(r"decision about this phase is in (\S+?):", prompt)
+    said(f"READ {name} " + ("first" if "Nobody has checked it" in prompt else "later"))
+    since = re.search(r"diff (\w+) (\w+)`", prompt)
+    if since: said(f"SINCE {name} {git(copy, 'diff', '--name-only', *since.groups()).split()}")
     if told: said(f"DECIDED {name} " + pathlib.Path(told[1]).read_text().strip())
     if what == "touch": (copy / "mess.py").write_text("y = 1\n")
     if what == "silent": print("Looks fine to me."); sys.exit(0)
-    print("1. wrong colour\nVERDICT: fail" if what == "fail" else "MISMATCHES: none\n**VERDICT: pass**")
+    if what == "still": print("1. wrong colour\n**STILL THERE: wrong colour**\nVERDICT: fail"); sys.exit(0)
+    print("1. wrong colour\nSTILL THERE: none\nVERDICT: fail" if what == "fail" else "MISMATCHES: none\n**VERDICT: pass**")
 else:
     what = move(f"finish-{n}"); said(f"{time.time()} start {name} {who} {'cut' if 'was cut off' in prompt else 'new'}")
     if what == "red": pathlib.Path(re.search(r"their output to (\S+?),", prompt)[1]).write_text("test_x failed: 1 != 2"); sys.exit(0)
@@ -170,8 +175,34 @@ def test_a_finding_goes_back_to_a_builder_and_is_reviewed_again(world):
     assert "FOUND 01 1. wrong colour" in said(world) and "01-review-code-2" in said(world) and "01-review-design-2" in said(world)
 
 
-def test_three_builders_are_the_end_and_the_copy_is_kept(world):
-    move(world, "design-01", "fail", "fail", "fail")
+def test_the_first_review_is_told_to_be_complete_and_the_next_one_what_changed(world):
+    move(world, "code-01", "fail")
+    start(world, 1, "--held", "02,03,04")
+    assert finish(world)["built"] == [1]
+    assert "READ 01-review-code-1 first" in said(world) and "READ 01-review-code-2 later" in said(world)
+    assert "SINCE 01-review-code-2 ['again.txt']" in said(world)  # new files too: both sides are whole trees
+
+
+def test_new_faults_in_every_review_need_nobody_until_the_fifth_builder(world):
+    move(world, "code-01", "fail", "fail", "fail", "fail")
+    start(world, 1, "--held", "02,03,04")
+    s = finish(world)
+    assert s["built"] == [1] and s["aside"] == [] and "start 01-build-5" in said(world)
+
+
+def test_a_fault_that_two_repairs_left_there_stops_the_phase(world):
+    move(world, "code-01", "fail", "still", "fail", "still", "still")  # one repair that failed is not the end of it
+    start(world, 1, "--held", "02,03,04")
+    s = finish(world)
+    assert s["aside"] == [1] and "after 2 repairs; 5 builders" in log(world)
+    move(world, "code-02", "fail", "still", "still")
+    start(world, 1, "--held", "01,03,04")
+    s = finish(world)
+    assert s["aside"] == [2] and "after 2 repairs; 3 builders" in log(world)
+
+
+def test_five_builders_are_the_end_and_the_copy_is_kept(world):
+    move(world, "design-01", *["fail"] * 5)
     start(world)
     s = finish(world)
     assert sorted(s["built"]) == [2, 3] and s["aside"] == [1]

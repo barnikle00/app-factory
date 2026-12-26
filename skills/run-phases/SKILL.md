@@ -324,7 +324,9 @@ after it was abandoned. Spawn a **second fresh reviewer** (never the builder) on
 uncommitted change: with the ponytail plugin installed it runs the `ponytail-review` skill on
 `uncommitted`; without it, the same order by hand — bug, risk (security, data loss), scale (races,
 a query per row, lists that only grow), missing test on risky logic, speed, lean — each finding
-with a concrete case or not at all. It returns its findings numbered and grouped **Must fix /
+with a concrete case or not at all. The first review is the complete one: it takes every way in that the
+change adds or alters, one by one, and reports every place of a fault's kind together; a review after a
+repair looks at the repair, and at the other places where the same rule can be broken. It returns its findings numbered and grouped **Must fix /
 Should fix / Nice to have**, and a last line `Lean: -N lines possible`. **Must fix** makes the phase
 `partial`, exactly like a 3b mismatch (one retry with those findings verbatim as its criteria).
 **Should fix** and **Lean** go into the run report, so the user sees the size each phase could have
