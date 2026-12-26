@@ -38,6 +38,7 @@ if prompt.startswith("Build phase"):
     kind = "build"; what = move(f"build-{n}"); said(f"{time.time()} start {name} {who} {'again' if 'already holds' in prompt else 'new'}")
     if what == "limit": (copy / f"p{n}.py").write_text("half\n"); print("You've hit your usage limit"); sys.exit(1)
     if what == "crash": print("not signed in"); sys.exit(1)
+    if what == "offline": (copy / f"p{n}.py").write_text("half\n"); print("There was a network issue connecting to the server"); sys.exit(1)
     if what == "ask": pathlib.Path(re.search(r"write the question to (\S+)", prompt)[1]).write_text("Red or blue?"); sys.exit(0)
     if what == "sleep": time.sleep(60)
     time.sleep(0.3)
@@ -255,6 +256,21 @@ def test_a_limit_goes_on_under_the_same_name_and_a_dead_agent_ends_the_loop(worl
     move(world, "build-02", *["crash"] * 9)
     start(world, 1)
     assert finish(world)["ended"] == "the agent failed again and again"
+
+
+def test_a_lost_connection_never_ends_the_loop_and_says_since_when(world):
+    move(world, "build-01", *["offline"] * 9)
+    start(world, 1, "--held", "02,03,04")
+    end, seen = time.monotonic() + 30, None
+    while state(world).get("pid") and time.monotonic() < end:
+        now = state(world).get("offline")
+        assert not (seen and now) or now["since"] == seen["since"]  # one outage, however many tries
+        seen = now or seen
+        time.sleep(0.02)
+    s = state(world)
+    assert s["built"] == [1] and s["offline"] is None and seen and seen["last"] >= seen["since"]
+    assert "in a row" not in log(world) and log(world).count("no connection; trying again") == 1
+    assert said(world).count("start 01-build-1 builder") == 10
 
 
 def test_a_loop_that_died_while_landing_goes_on_there(world):

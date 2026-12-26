@@ -35,6 +35,7 @@ start it again after it ended: that is the user's word each time.
    - it uses the usage limit to the end, each time it opens: their own work and other agents may meet the limit;
    - it keeps this computer from falling asleep on its own (macOS, Windows), but a closed lid or an empty battery
      stops it until the computer wakes: leave it open and on power. It ends if the computer restarts;
+   - with the internet away it waits and tries again every few minutes, however long, and goes on by itself;
    - a decision of theirs waits; a deploy or a real run is never made.
 5. `${CLAUDE_PLUGIN_ROOT}/scripts/build-loop.py start <project> [--held 07,09]`, then `status`, and tell them
    it is on and how to end it. Another agent than Claude: `--agent "<command>"`; it reads its task from standard input,

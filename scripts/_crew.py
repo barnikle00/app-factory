@@ -102,8 +102,8 @@ Ask = Callable[..., tuple[str, str]]
 
 
 class Crew:
-    def __init__(self, loop, ask: Ask, nap: Callable, claim: str) -> None:  # loop: build-loop.py's Loop
-        self.loop, self.ask, self.nap, self.claim = loop, ask, nap, claim
+    def __init__(self, loop, ask: Ask, nap: Callable, wait_out: Callable, claim: str) -> None:  # loop: build-loop.py's Loop
+        self.loop, self.ask, self.nap, self.wait_out, self.claim = loop, ask, nap, wait_out, claim
         self.project: Path = loop.project
         self.landing = threading.Lock()  # one phase at a time on the project itself
         self.broken, self.dead = 0, threading.Event()
@@ -142,20 +142,18 @@ class Crew:
 
     # One agent, until it really worked ------------------------------------------------------------------------------
     def agent(self, n: int, prompt: Callable[[], str], name: str, worked: Callable[[str], bool], reviewer: bool = False) -> str | None:
-        """What it said, or None when the loop is ending. A limit and an agent that could not start are waited out."""
-        limited = False
+        """What it said, or None when the loop is ending. A limit, no connection and an agent that could not start are waited out."""
+        waited = None
         while not self.dead.is_set():
             began = time.monotonic()
             how, said = self.ask(self.loop, prompt(), f"{n:02d}-{name}", reviewer=reviewer)
             if how == "stopped" or self.loop.told_to_stop() == "now":
                 return None
             state = self.loop.state()
-            if how == "limit":
-                if not limited:
-                    self.loop.log(f"phase {n:02d}: the usage limit was reached; trying again every {state['every']:g} minutes")
-                limited = True
-                self.nap(self.loop, state["every"])
+            if how in ("limit", "offline"):
+                waited = self.wait_out(self.loop, n, how, said, waited)
                 continue
+            waited = None
             if how == "broken" or (not worked(said) and (reviewer or time.monotonic() - began < state["at_once"])):
                 self.broken += 1
                 self.loop.log(f"phase {n:02d}: the agent for {name} failed ({self.broken} in a row): "
@@ -166,6 +164,8 @@ class Crew:
                 self.nap(self.loop, state["every"])
                 continue
             self.broken = 0
+            if state.get("offline"):
+                self.loop.save(offline=None)
             return said
         return None
 

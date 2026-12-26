@@ -32,6 +32,7 @@ if move == "limit":
     (project / f"half{n}.py").write_text("half\\n")
     print(json.dumps({"is_error": True, "result": "You've hit your 5-hour limit \\u00b7 resets 1:30pm (UTC) \\u00b7 out of usage credits"})); sys.exit(1)
 if move == "crash": print("not signed in"); sys.exit(1)
+if move == "offline": print("API Error: Connection error."); sys.exit(1)
 if move == "polite": print("You've hit your weekly limit \u00b7 resets Oct 1 at 1:30am (UTC)"); sys.exit(0)
 if move == "nothing": print("All good."); sys.exit(0)
 if move == "half":
@@ -115,6 +116,15 @@ def test_a_limit_with_exit_code_zero_and_an_agent_that_did_nothing_are_not_tries
     start(world)
     s = finish(world)
     assert s["built"] == [1, 2, 3, 4] and s["aside"] == []
+
+
+def test_a_lost_connection_is_waited_out_however_long_and_counts_as_nothing(world):
+    moves(world, p01=["crash"] * 5 + ["offline"] * 9)  # one more failure would end the loop
+    start(world)
+    s = finish(world)
+    assert s["built"] == [1, 2, 3, 4] and s["aside"] == [] and s["offline"] is None
+    log = (world / "app/.git/factory-loop/log.txt").read_text()
+    assert log.count("no connection; trying again") == 1 and "usage limit" not in log and "API Error" in log
 
 
 def test_a_question_waits_and_independent_phases_go_on(world):

@@ -14,6 +14,7 @@ turns it on, it works on one project, and once it ends it never starts itself ag
 
 WHAT IT DOES WHEN
   usage limit     waits, tries again every few minutes, and continues the same phase. Not counted as a try.
+  no connection   the same, every 3 minutes at most, for as long as it takes; state.json says since when.
   a question      the agent leaves it in writing; the phase and what depends on it wait, others go on.
   failed twice    the phase is set aside with its work kept in `git stash`; others go on.
   a real run      never done here. The phase that makes it possible is built, then counts as a question.
@@ -23,7 +24,7 @@ WITH --side the phases that do not touch each other are built at once, up to N, 
 mechanical checks are run by a program and the reviews by other agents (`--reviewer`, else the same command); they
 land on the project one at a time. Without it: one phase at a time, whose agent has its reviews done itself.
 The steps are in `_crew.py`. An agent is told which round it is in FACTORY_ROUND (`<project>/07-build-1`): the
-same name again means «go on», after a limit.
+same name again means «go on», after a limit or a lost connection.
 
 It never deploys, never pushes and never answers a question itself. Everything it knows is in the project's
 `.git/factory-loop/`: state.json, log.txt, stop, side, questions/, answers/, report.md, and each agent's own output.
@@ -56,6 +57,10 @@ from _here import WINDOWS, patiently  # noqa: E402
 # The task arrives on the agent's standard input: no length limit, no quoting, the same on every system.
 AGENT = "claude -p --output-format json --permission-mode auto --permission-prompts none"
 LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate[_ ]limit|out of (?:usage )?credits", re.I)
+# The internet or the service was away. It says nothing about the agent, so it is waited for and never counted.
+OFFLINE = re.compile(r"no connection\b|network (?:issue|error)|connection error|unable to connect|could ?n[o']t resolve host|fetch failed|"
+                     r"getaddrinfo|ENOTFOUND|ENETUNREACH|ECONNRESET|ETIMEDOUT", re.I)
+OFFLINE_EVERY = 3  # minutes at most between two tries: a connection comes back sooner than a limit
 # Kept when the loop is started from inside a chat: how this person signs in, and where their settings are.
 KEPT = re.compile(r"CLAUDE_(CONFIG_DIR|CODE_(OAUTH_TOKEN|USE_\w+|SKIP_\w+_AUTH|GIT_BASH_PATH))$")
 CLAIM = "build-loop"
@@ -167,7 +172,7 @@ def workspace(project: Path) -> Path:
 
 
 def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tuple[str, str]:
-    """Run one agent to its end: «limit», «broken» (it could not work at all), «stopped», «late» or «ended», and its words."""
+    """Run one agent to its end: «limit», «offline», «broken» (it could not work at all), «stopped», «late» or «ended», and its words."""
     out = loop.home / "agents" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.txt"
     began = time.monotonic()  # stands still while the machine sleeps
     # Started from a chat, the loop inherits marks that say «you are inside a Claude session»; its agents are not.
@@ -205,10 +210,28 @@ def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tup
         failed = failed or bool(result.get("is_error"))
         said = str(result.get("result", said))
     if failed:  # only a failed agent is asked why: a good one may well write about limits
-        return "limit" if LIMIT.search(said[-3000:]) else "broken", said
+        return "limit" if LIMIT.search(said[-3000:]) else "offline" if OFFLINE.search(said[-400:]) else "broken", said
     if LIMIT.search(said[-300:]) and len(said) < 600:  # a limit told politely: nothing but the notice, exit code 0
         return "limit", said
     return "ended", said
+
+
+def wait_out(loop: Loop, n: int, how: str, said: str, before: str | None) -> str:
+    """A limit, or no connection: say it once, wait, and let the same work go on. `before`: what it waited for last time."""
+    state = loop.state()
+    if how == "limit":
+        if before != how:
+            loop.log(f"phase {n:02d}: the usage limit was reached; trying again every {state['every']:g} minutes")
+        nap(loop, state["every"])
+        return how
+    every, now = min(state["every"], OFFLINE_EVERY), time.time()
+    since = (state.get("offline") or {}).get("since") or now  # until an agent has worked to its end again
+    loop.save(offline={"since": since, "last": now})
+    if before != how:
+        why = ((said or "").strip().splitlines() or ["no reason given"])[-1][:160]
+        loop.log(f"phase {n:02d}: no connection; trying again every {every:g} minutes, it does not count as a failure ({why})")
+    nap(loop, every)
+    return how
 
 
 def clean(project: Path) -> bool:
@@ -226,7 +249,7 @@ def ask_for_real_runs(loop: Loop, phases: dict[int, _phases.Phase]) -> None:
 
 def build(loop: Loop) -> str:
     """Phase after phase. Returns why it ended."""
-    project, broken, limited = loop.project, 0, False
+    project, broken, waited = loop.project, 0, None
     while True:
         state = loop.state()
         if loop.told_to_stop():
@@ -253,11 +276,11 @@ def build(loop: Loop) -> str:
             return "the project has uncommitted work that is not this phase's; it was not touched"
         busy.main(["busy", "claim", str(project), CLAIM])
         loop.save(doing=f"building phase {n:02d}", begun=n)
-        if not limited:
+        if not waited:
             loop.log(f"phase {n:02d}: " + ("continuing" if begun else "building"))
         before, tree, answer = git(project, "rev-parse", "HEAD").stdout.strip(), working_tree_id(project), loop.path("answers", n)
         began = time.monotonic()
-        how, _ = ask_agent(loop, BUILD.format(
+        how, said = ask_agent(loop, BUILD.format(
             n=n, project=project, question=loop.path("questions", n), report=loop.home / "report.md",
             again=AGAIN if begun else "", answer=ANSWER.format(answer=answer) if answer.is_file() else ""), f"{n:02d}")
         busy.main(["busy", "release", str(project)])
@@ -266,20 +289,17 @@ def build(loop: Loop) -> str:
         built = _phases.read(project).get(n)
         moved = git(project, "rev-parse", "HEAD").stdout.strip() != before
         if moved and built and built.done and clean(project):  # what git says, not what the agent says
-            broken, limited = 0, False
+            broken, waited = 0, None
             loop.log(f"phase {n:02d}: built, {git(project, 'log', '-1', '--format=%h %s').stdout.strip()}")
-            loop.save(built=[*state["built"], n], begun=None)
+            loop.save(built=[*state["built"], n], begun=None, offline=None)
             continue
         if how == "stopped":
             return "stopped by the person"
-        if how == "limit":
-            if not limited:
-                loop.log(f"phase {n:02d}: the usage limit was reached; trying again every {state['every']:g} minutes")
-            limited = True
-            loop.save(doing=f"waiting for the usage limit, then phase {n:02d}")
-            nap(loop, state["every"])
+        if how in ("limit", "offline"):
+            loop.save(doing=f"waiting for {'the usage limit' if how == 'limit' else 'a connection'}, then phase {n:02d}")
+            waited = wait_out(loop, n, how, said, waited)
             continue
-        limited = False
+        waited = None
         asked = loop.path("questions", n).is_file()
         if how == "ended" and not asked and time.monotonic() - began < state["at_once"] and working_tree_id(project) == tree:
             how = "broken"
@@ -291,6 +311,7 @@ def build(loop: Loop) -> str:
             nap(loop, state["every"])
             continue
         broken = 0
+        loop.save(offline=None)
         if asked:
             loop.log(f"phase {n:02d}: has a question for the person")
             set_aside(loop, n)
@@ -334,7 +355,7 @@ def run(loop: Loop) -> int:
     stay_awake()
     try:
         if (loop.home / "side").is_file():
-            why = _crew.Crew(loop, ask_agent, nap, CLAIM).run(lambda phases: ask_for_real_runs(loop, phases))
+            why = _crew.Crew(loop, ask_agent, nap, wait_out, CLAIM).run(lambda phases: ask_for_real_runs(loop, phases))
         else:
             why = build(loop)
     except Exception as e:  # say it where the person looks; a process nobody watches must not die in silence
@@ -381,7 +402,7 @@ def start(loop: Loop, a: argparse.Namespace) -> int:
     held = sorted({int(n) for n in re.findall(r"\d+", a.held)})
     for n in held:
         loop.path("answers", n).unlink(missing_ok=True)
-    loop.save(agent=a.agent, reviewer=a.reviewer, broken_starts=BROKEN_STARTS, every=a.every, held=held, built=[], aside=[], tries={}, begun=left, ended=None, at_once=a.at_once,
+    loop.save(agent=a.agent, reviewer=a.reviewer, broken_starts=BROKEN_STARTS, every=a.every, held=held, built=[], aside=[], tries={}, begun=left, ended=None, offline=None, at_once=a.at_once,
               doing="starting", since=git(loop.project, "rev-parse", "--short", "HEAD").stdout.strip(), tick=a.tick)
     detached = ({"creationflags": 0x00000008 | 0x00000200} if WINDOWS  # DETACHED_PROCESS, NEW_PROCESS_GROUP
                 else {"start_new_session": True})
