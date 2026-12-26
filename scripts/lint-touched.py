@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from _project import is_factory_project
-from _ruff import MISSING, find_ruff
+from _ruff import MISSING, find_ruff, wanted
 
 MODE_EXIT = 2  # blocking since 2026-09-30. Two weeks of the first factory app showed a warning is read and
 #   passed by: two test files crossed 500 lines under it. Exit 2 hands the finding back and the
@@ -62,6 +62,8 @@ def main() -> int:
         # Loud, never silent: a missing tool must not stop work, and must not pass as clean either.
         print(MISSING, file=sys.stderr)
         return 1
+    if not wanted(ruff, f.parent, [str(f)]):
+        return 0  # the project excludes it (generated or vendored code)
 
     cfg = ["--config", str(CONFIG), "--cache-dir", str(CACHE)]
     # Format and auto-fix silently — these are not findings, they are tidying.

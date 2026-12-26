@@ -142,8 +142,9 @@ criteria, update `PROGRESS.md`, report in plain language — then **stop** and w
 the user's approval before the next phase. A phase finishing is a checkpoint, not a green light.
 When the phases ahead are well specified and the user wants less supervision, `run-phases` does the
 same with mechanical gates instead of a human stop, up to its cap; two phases that touch different files can
-be built side by side there. `build-loop` goes on until nothing is left that can be built without the user:
-it is a separate skill, and only the user turns it on.
+be built side by side there. `build-loop` goes on until nothing is left that can be built without the user, up
+to four phases at once: it is a separate skill, and only the user turns it on. A project the factory did not build can join
+it with the commit lock alone (`adopt.py`).
 
 Keep the `## Resume` block at the top of `PROGRESS.md` current at checkpoints (which phase, which commit, what is next) so a fresh session
 can resume from evidence: `git log`, `git status`, and the verification command — not from memory.

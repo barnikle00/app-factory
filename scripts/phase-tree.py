@@ -3,6 +3,7 @@
 
     phase-tree.py open  <project> <NN>     make the copy next to the project; prints its path
     phase-tree.py land  <project> <NN>     put the copy's whole change on the project, staged, not committed
+    phase-tree.py update <project> <NN>    bring the copy up to date with the project; names the files that clash
     phase-tree.py close <project> <NN>     remove the copy — only after its change was landed and committed
 
 The copy is a git worktree called `<project>-phase-NN`, beside the project so that relative paths and the
@@ -10,7 +11,8 @@ test server keep working. Nothing is committed in it: the project's own commit, 
 the landed result, is the only one, so the commit lock guards parallel phases like any other.
 
 `land` merges by content (three-way). When the same lines were changed on both sides it changes nothing,
-names the files, and exits 1.
+names the files, and exits 1. `update` puts the copy's change on the project's newest commit the same way,
+but there the clash is left in the files for its builder; the copy as it was stays under `refs/factory/`.
 """
 
 from __future__ import annotations
@@ -41,8 +43,38 @@ def hide_from_parent(project: Path) -> None:
         exclude.write_text(text + ("" if not text or text.endswith("\n") else "\n") + line + "\n", encoding="utf-8")
 
 
+def update(project: Path, copy: Path, number: int) -> int:
+    head, tree = git(project, "rev-parse", "HEAD").stdout.strip(), working_tree_id(copy)
+    base = git(copy, "rev-parse", "HEAD").stdout.strip()
+    if base == head:
+        print("the copy is on the project's newest commit already")
+        return 0
+    before = git(copy, "commit-tree", tree, "-p", base, "-m", f"phase {number:02d} before an update").stdout.strip()
+    if not before or git(copy, "update-ref", f"refs/factory/phase-{number:02d}-{before[:8]}", before).returncode:
+        return die("the copy could not be kept, so it was not touched")
+    patch = git_dir(project) / f"factory-phase-{number:02d}.patch"
+    with patch.open("wb") as out:
+        subprocess.run(["git", "-C", str(copy), "diff", "--binary", "--full-index", base, tree], stdout=out, check=True)
+    git(copy, "reset", "--hard", "-q", head)
+    git(copy, "clean", "-fdq")  # new files of the phase: they are in the patch, and under refs/factory
+    r = git(copy, "apply", "--3way", "--index", str(patch)) if patch.stat().st_size else None
+    patch.unlink()
+    if r is not None and r.returncode:
+        both = git(copy, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        if not both:  # refused as a whole: put the copy back as it was
+            git(copy, "reset", "--hard", "-q", base)
+            git(copy, "read-tree", "-u", "--reset", tree)
+            git(copy, "reset", "-q", base)
+            return die(f"the copy could not be brought up to date and is as it was:\n{r.stderr.strip()[-1500:]}")
+        git(copy, "reset", "-q")
+        return die("up to date, but these files hold both versions between <<<<<<< and >>>>>>> marks: " + ", ".join(both))
+    git(copy, "reset", "-q")
+    print("the copy is up to date with the project, nothing clashed")
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 4 or argv[1] not in ("open", "land", "close") or not argv[3].isdigit():
+    if len(argv) != 4 or argv[1] not in ("open", "land", "update", "close") or not argv[3].isdigit():
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     what, number = argv[1], int(argv[3])
@@ -67,6 +99,8 @@ def main(argv: list[str]) -> int:
 
     if toplevel(copy) != copy:
         return die(f"there is no copy {copy}")
+    if what == "update":
+        return update(project, copy, number)
     if what == "land":
         if git(project, "status", "--porcelain").stdout.strip():
             return die("the project has uncommitted changes: commit the phase landed before this one first")

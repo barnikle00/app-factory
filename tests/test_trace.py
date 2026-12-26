@@ -340,3 +340,14 @@ def test_verified_by_is_read_however_the_row_writes_its_tests(project):
     trace(project, [r.replace("tests/test_home.py", "`tests/test_gone.py::test_x`") for r in ROWS], st="done")
     code, out = run(project, "--stage", "final")
     assert code != 0 and "tests/test_gone.py does not exist" in out
+
+
+def test_a_prototype_in_a_folder_is_found_and_unreadable_buttons_are_not_a_pass(project):
+    (project / "prototype" / "v2").mkdir()
+    (project / "prototype" / "v2" / "index.html").write_text("<script src=app.js></script>", encoding="utf-8")
+    (project / "DESIGN-V1.md").write_text("Reference: `prototype/v2/index.html`.\n", encoding="utf-8")
+    (project / "TRACE.md").write_text(HEAD + "\n".join(r for r in ROWS if "| B-" not in r).format(st="planned") + "\n", encoding="utf-8")
+    code, out = run(project, "--stage", "architecture")
+    assert code == 1 and "no button could be read in prototype/v2/index.html" in out
+    (project / "TRACE.md").write_text(HEAD + "\n".join(ROWS).format(st="planned") + "\n", encoding="utf-8")
+    assert "no button could be read" not in run(project, "--stage", "architecture")[1]

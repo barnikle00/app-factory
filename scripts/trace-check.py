@@ -50,7 +50,7 @@ HEADING = re.compile(r"^#{2,4}\s+(\d+[a-z]?(?:\.\d+)+[a-z]?)\b\s*(.*)$")
 REF = re.compile(r"§\s?(\d+[a-z]?(?:\.\d+)*[a-z]?)")
 BUTTON = re.compile(r"<button\b[^>]*>(.*?)</button>", re.S | re.I)
 EXPR = re.compile(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}")
-PROTO_REF = re.compile(r"prototype/[\w.\-]+\.html")
+PROTO_REF = re.compile(r"prototype/[\w.\-/]+\.html")
 ROUTE = re.compile(r"route:\s*(/\S*)")
 QUOTED = re.compile(r"«([^«»]+)»")
 # the first factory app met reality after its eighteenth phase, and found eight defects in a day that
@@ -119,9 +119,9 @@ def design_index(project: Path) -> Path:
 def reference_prototype(project: Path) -> Path | None:
     index = design_index(project)
     if index.is_file():
-        m = PROTO_REF.search(index.read_text(encoding="utf-8"))
-        if m and (project / m.group(0)).is_file():
-            return project / m.group(0)
+        for named in PROTO_REF.findall(index.read_text(encoding="utf-8")):
+            if (project / named).is_file():
+                return project / named
     return None
 
 
@@ -302,6 +302,9 @@ def check(project: Path, trace: Path, stage: str, base_url: str | None, cookie: 
         gaps.append(f"dialog «{name}» ({stem}) has no row")
     for label in mb:
         gaps.append(f"button «{label}» in the prototype has no row")
+
+    if proto and not labelled and not any(r["id"].startswith("B-") for r in rows):
+        gaps.append(f"no button could be read in {proto.relative_to(project)} (a script draws them?) — add a B- row for each by hand")
 
     for r in rows:
         where = f"{trace.name}:{r['_line']} {r['id'] or '(no id)'}"

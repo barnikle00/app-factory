@@ -186,6 +186,14 @@ def run_on_server(cfg: dict, repo: Path, project: Path, command: list[str]) -> i
     return code
 
 
+def names_the_original(repo: Path, command: list[str]) -> Path | None:
+    """The project this copy was made from (phase-tree.py), when the command would test that instead of the copy."""
+    main = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or repo / ".git").parent
+    if main == repo:
+        return None
+    return main if re.search(re.escape(posix_path(main)) + r"(?![\w-])", " ".join(command)) else None
+
+
 def main(argv: list[str]) -> int:
     trying = len(argv) > 1 and argv[1] == "--try"  # a trial run: same place, nothing recorded
     if trying:
@@ -198,6 +206,10 @@ def main(argv: list[str]) -> int:
     repo = toplevel(project)
     if repo is None:
         print(f"{project} is not inside a git repository", file=sys.stderr)
+        return 2
+    if original := names_the_original(repo, command):
+        print(f"NOT RUN — {repo.name} is a copy, and this command names the original, {original}: it would test the wrong "
+              f"files. The command runs in the project's folder already; drop the `cd` or write this copy's path.", file=sys.stderr)
         return 2
     cfg = load_config()
     if cfg is None:

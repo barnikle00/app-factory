@@ -17,6 +17,8 @@ agent — when any of these is true:
      NN is done, or a stand-in that names no phase at all (_standins.py). Checked on every commit
      that touches code or the register — the moment a phase is claimed done.
 
+An older project that took the lock alone (a `.factory-lock` file, no `.factory`) gets rule 1 and nothing else.
+
 A commit that touches no code (documentation, reports, the design pack) needs no test run.
 Outside a factory project this hook does nothing.
 
@@ -38,8 +40,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _git import commit_tree_id, git, git_dir, has_head, toplevel  # noqa: E402
 from _here import local_path  # noqa: E402
-from _project import is_factory_project  # noqa: E402
-from _ruff import MISSING, find_ruff  # noqa: E402
+from _project import is_factory_project, is_locked_project  # noqa: E402
+from _ruff import MISSING, find_ruff, wanted  # noqa: E402
 from _standins import problems as standin_problems  # noqa: E402
 
 MODE_EXIT = 2
@@ -97,7 +99,7 @@ def main() -> int:
         return 0
     where, all_tracked = found
     repo = toplevel(where)
-    if repo is None or not is_factory_project(repo):
+    if repo is None or not is_locked_project(repo):
         return 0
     files = changed_files(repo, all_tracked)
     if not files:
@@ -115,7 +117,7 @@ def git_hook() -> int:
     the index it will record (GIT_INDEX_FILE for `commit -a`), so the tree is `git write-tree`.
     """
     repo = toplevel(Path.cwd())
-    if repo is None or not is_factory_project(repo):
+    if repo is None or not is_locked_project(repo):
         return 0
     files = [n for n in git(repo, "diff", "--cached", "--name-only").stdout.splitlines() if n.strip()]
     if not files:
@@ -146,15 +148,19 @@ def gather(repo: Path, files: list[str], tree_id: Callable[[], str]) -> list[str
                 "    then commit straight away, changing nothing in between."
                 + ("\n    Working tree right now:\n      " + "\n      ".join(pending) if pending else ""))
 
+    if not is_factory_project(repo):
+        return problems  # an older project that took the lock alone keeps its own style and rules
+
     python = [f for f in files if f.endswith(".py") and (repo / f).is_file()]
     if python:
         ruff = find_ruff()
         if not ruff:
             problems.append(MISSING)
         else:
+            python = wanted(ruff, repo, python)
             r = subprocess.run([ruff, "check", "--config", str(CONFIG), "--no-cache",
                                 "--output-format=concise", *python], cwd=repo, capture_output=True, text=True)
-            if r.returncode != 0:
+            if python and r.returncode != 0:
                 problems.append("ruff objects to files in this commit:\n    "
                                 + "\n    ".join((r.stdout or r.stderr).strip().splitlines()[:20]))
 
@@ -176,7 +182,7 @@ def gather(repo: Path, files: list[str], tree_id: Callable[[], str]) -> list[str
 def report(problems: list[str]) -> int:
     if not problems:
         return 0
-    print("Commit refused — this is a factory project, and the commit lock found:\n\n- "
+    print("Commit refused — this project has the factory's commit lock, and it found:\n\n- "
           + "\n\n- ".join(problems), file=sys.stderr)
     return MODE_EXIT
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 CANDIDATES = (
@@ -38,3 +39,15 @@ def find_ruff() -> str | None:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
     return None
+
+
+def wanted(ruff: str, folder: Path, files: list[str]) -> list[str]:
+    """The files the project itself lets ruff see: its own `exclude` counts also when the factory's rules are used."""
+    if not files:
+        return []
+    r = subprocess.run([ruff, "check", "--show-files", "--force-exclude", "--no-cache", *files],
+                       cwd=folder, capture_output=True, text=True)
+    if r.returncode:
+        return files  # the project's own configuration could not be read: check everything
+    seen = {Path(line).resolve() for line in r.stdout.splitlines() if line.strip()}
+    return [f for f in files if (folder / f).resolve() in seen]

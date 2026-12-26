@@ -175,6 +175,9 @@ def statements(path: Path, scan: list[str]) -> list[tuple[int, str]]:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 or sys.stdin.isatty():
+        print("adr-check.py is a hook: it reads a tool payload on standard input. For a whole change: phase-check.py <project>", file=sys.stderr)
+        return 2
     f = touched_file()
     if f is None:
         return 0

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Keep building a project's phases until nothing is left that can be built without a person.
 
-    build-loop.py start  <project> [--held 07,09] [--every 10] [--agent "<command>"]
+    build-loop.py start  <project> [--held 07,09] [--every 10] [--agent "<command>"] [--side 2 [--reviewer "<command>"]]
     build-loop.py status <project>              what it is doing, and the questions waiting
     build-loop.py answer <project> <NN> "<text>"  a person decided: the phase may be built (or its real run is done)
+    build-loop.py side   <project> <N>          how many phases at once from now on; 0 starts nothing new
     build-loop.py stop   <project> [--now]      after the phase being built; --now ends that one too
 
 WHY. An unattended run ends with the session it lives in: at its phase cap, at a usage limit, at the first
@@ -18,8 +19,14 @@ WHAT IT DOES WHEN
   a real run      never done here. The phase that makes it possible is built, then counts as a question.
   nothing left    one last agent writes the run's single report, and the loop ends.
 
+WITH --side the phases that do not touch each other are built at once, up to N, each in a copy of its own; the
+mechanical checks are run by a program and the reviews by other agents (`--reviewer`, else the same command); they
+land on the project one at a time. Without it: one phase at a time, whose agent has its reviews done itself.
+The steps are in `_crew.py`. An agent is told which round it is in FACTORY_ROUND (`<project>/07-build-1`): the
+same name again means «go on», after a limit.
+
 It never deploys, never pushes and never answers a question itself. Everything it knows is in the project's
-`.git/factory-loop/`: state.json, log.txt, stop, questions/, answers/, report.md, and each agent's own output.
+`.git/factory-loop/`: state.json, log.txt, stop, side, questions/, answers/, report.md, and each agent's own output.
 """
 
 from __future__ import annotations
@@ -34,10 +41,12 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _crew  # noqa: E402
 import _phases  # noqa: E402
 import busy  # noqa: E402
 from _git import git, git_dir, toplevel, working_tree_id  # noqa: E402
@@ -79,6 +88,7 @@ class Loop:
         self.project = project
         self.home = git_dir(project) / "factory-loop"
         self.file = self.home / "state.json"
+        self.saving = threading.Lock()
 
     def path(self, kind: str, number: int) -> Path:
         return self.home / kind / f"{number:02d}.md"
@@ -90,10 +100,11 @@ class Loop:
             return {}
 
     def save(self, **changes: object) -> dict:
-        now = {**self.state(), **changes}
-        fresh = self.file.with_suffix(f".{os.getpid()}")
-        fresh.write_text(json.dumps(now, indent=1, ensure_ascii=False), "utf-8")
-        patiently(lambda: fresh.replace(self.file))
+        with self.saving:
+            now = {**self.state(), **changes}
+            fresh = self.file.with_suffix(f".{os.getpid()}")
+            fresh.write_text(json.dumps(now, indent=1, ensure_ascii=False), "utf-8")
+            patiently(lambda: fresh.replace(self.file))
         return now
 
     def log(self, text: str) -> None:
@@ -123,7 +134,8 @@ def alive(pid: int | None) -> bool:
         return False
     except PermissionError:
         return True
-    return True
+    # After a restart of the machine the number may be another program's.
+    return "build-loop" in subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
 
 
 def end_tree(proc: subprocess.Popen) -> None:
@@ -154,8 +166,8 @@ def workspace(project: Path) -> Path:
     return project
 
 
-def ask_agent(loop: Loop, prompt: str, name: str) -> str:
-    """Run one agent to its end: «limit», «broken» (it could not work at all), «stopped», «late» or «ended»."""
+def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tuple[str, str]:
+    """Run one agent to its end: «limit», «broken» (it could not work at all), «stopped», «late» or «ended», and its words."""
     out = loop.home / "agents" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}.txt"
     began = time.monotonic()  # stands still while the machine sleeps
     # Started from a chat, the loop inherits marks that say «you are inside a Claude session»; its agents are not.
@@ -165,24 +177,27 @@ def ask_agent(loop: Loop, prompt: str, name: str) -> str:
     # background after thirty: a phase, and a suite that waits for the test server, take longer.
     env.setdefault("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "0")  # none: this loop has HOURS_PER_PHASE
     env.setdefault("BASH_DEFAULT_TIMEOUT_MS", str(2 * 3600 * 1000))
+    env["FACTORY_ROUND"] = f"{loop.project.name}/{name}"
+    state = loop.state()
+    command = (reviewer and state.get("reviewer")) or state["agent"]
     own_group = {} if WINDOWS else {"start_new_session": True}
     with out.open("wb") as f:
         try:
-            proc = subprocess.Popen(agent_command(loop.state()["agent"]), cwd=workspace(loop.project),
+            proc = subprocess.Popen(agent_command(command), cwd=workspace(loop.project),
                                     stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT, env=env, **own_group)
         except OSError as e:
             loop.log(f"the agent could not be started: {e}")
-            return "broken"
+            return "broken", ""
         with contextlib.suppress(OSError), proc.stdin:  # it may have died already; its exit code says so below
             proc.stdin.write(prompt.encode("utf-8"))
         while proc.poll() is None:
             time.sleep(loop.state().get("tick", 5))
             if loop.told_to_stop() == "now":
                 end_tree(proc)
-                return "stopped"
+                return "stopped", ""
             if time.monotonic() - began > HOURS_PER_PHASE * 3600:
                 end_tree(proc)
-                return "late"
+                return "late", ""
     said = out.read_text("utf-8", "replace")
     failed = proc.returncode != 0
     with contextlib.suppress(ValueError, AttributeError):  # Claude's JSON result; another agent has only its exit code
@@ -190,14 +205,23 @@ def ask_agent(loop: Loop, prompt: str, name: str) -> str:
         failed = failed or bool(result.get("is_error"))
         said = str(result.get("result", said))
     if failed:  # only a failed agent is asked why: a good one may well write about limits
-        return "limit" if LIMIT.search(said[-3000:]) else "broken"
+        return "limit" if LIMIT.search(said[-3000:]) else "broken", said
     if LIMIT.search(said[-300:]) and len(said) < 600:  # a limit told politely: nothing but the notice, exit code 0
-        return "limit"
-    return "ended"
+        return "limit", said
+    return "ended", said
 
 
 def clean(project: Path) -> bool:
     return not git(project, "status", "--porcelain").stdout.strip()
+
+
+def ask_for_real_runs(loop: Loop, phases: dict[int, _phases.Phase]) -> None:
+    built = loop.state()["built"]
+    for n in [p.number for p in phases.values() if p.done and p.real_run and p.number in built
+              and not loop.path("answers", p.number).is_file() and not loop.path("questions", p.number).is_file()]:
+        loop.path("questions", n).write_text(
+            f"Phase {n:02d} is built and makes the real run possible: {phases[n].title}\n"
+            "The run itself is the person's: what starts, where, what it reads, and that it writes nothing.\n", "utf-8")
 
 
 def build(loop: Loop) -> str:
@@ -211,12 +235,7 @@ def build(loop: Loop) -> str:
         wrong = _phases.problems(phases)
         if wrong:
             return "the plan cannot be followed: " + "; ".join(wrong)
-        unasked_runs = [p.number for p in phases.values() if p.done and p.real_run and p.number in state["built"]
-                        and not loop.path("answers", p.number).is_file() and not loop.path("questions", p.number).is_file()]
-        for n in unasked_runs:
-            loop.path("questions", n).write_text(
-                f"Phase {n:02d} is built and makes the real run possible: {phases[n].title}\n"
-                "The run itself is the person's: what starts, where, what it reads, and that it writes nothing.\n", "utf-8")
+        ask_for_real_runs(loop, phases)
         todo = _phases.ready(phases, loop.waiting() | set(state["aside"]))
         if not todo:
             if all(p.done for p in phases.values()) and not loop.waiting():
@@ -238,7 +257,7 @@ def build(loop: Loop) -> str:
             loop.log(f"phase {n:02d}: " + ("continuing" if begun else "building"))
         before, tree, answer = git(project, "rev-parse", "HEAD").stdout.strip(), working_tree_id(project), loop.path("answers", n)
         began = time.monotonic()
-        how = ask_agent(loop, BUILD.format(
+        how, _ = ask_agent(loop, BUILD.format(
             n=n, project=project, question=loop.path("questions", n), report=loop.home / "report.md",
             again=AGAIN if begun else "", answer=ANSWER.format(answer=answer) if answer.is_file() else ""), f"{n:02d}")
         busy.main(["busy", "release", str(project)])
@@ -314,7 +333,10 @@ def run(loop: Loop) -> int:
     loop.save(pid=os.getpid())
     stay_awake()
     try:
-        why = build(loop)
+        if (loop.home / "side").is_file():
+            why = _crew.Crew(loop, ask_agent, nap, CLAIM).run(lambda phases: ask_for_real_runs(loop, phases))
+        else:
+            why = build(loop)
     except Exception as e:  # say it where the person looks; a process nobody watches must not die in silence
         why = f"the loop itself failed: {type(e).__name__}: {e}"
     state = loop.state()
@@ -324,7 +346,7 @@ def run(loop: Loop) -> int:
         prompt = CLOSE.format(project=loop.project, report=loop.home / "report.md", log=loop.home / "log.txt",
                               since=state["since"], waiting=f"phases {waiting}" if waiting != "nothing" else waiting)
         loop.save(doing="writing the run's report")
-        while ask_agent(loop, prompt, "report") == "limit" and not loop.told_to_stop():
+        while ask_agent(loop, prompt, "report")[0] == "limit" and not loop.told_to_stop():
             nap(loop, state["every"])
     loop.save(pid=None, doing=None, ended=why)
     return 0
@@ -334,7 +356,8 @@ def start(loop: Loop, a: argparse.Namespace) -> int:
     if alive(loop.state().get("pid")):
         print("A loop is already running on this project.", file=sys.stderr)
         return 1
-    left = loop.state().get("begun")  # a loop that was stopped at once, or died with the machine, leaves its phase half made
+    landing = _crew.half_landed(loop.project)  # the change of a phase that was landing when a loop died
+    left = landing or loop.state().get("begun")  # a loop that was stopped at once, or died with the machine, leaves its phase half made
     if clean(loop.project):
         left = None
     elif left is None:
@@ -351,10 +374,14 @@ def start(loop: Loop, a: argparse.Namespace) -> int:
         (loop.home / d).mkdir(parents=True, exist_ok=True)
     (loop.home / "report.md").write_text("", "utf-8")
     (loop.home / "stop").unlink(missing_ok=True)
+    if a.side is None and not landing:
+        (loop.home / "side").unlink(missing_ok=True)
+    elif a.side is not None:
+        (loop.home / "side").write_text(str(a.side), "utf-8")
     held = sorted({int(n) for n in re.findall(r"\d+", a.held)})
     for n in held:
         loop.path("answers", n).unlink(missing_ok=True)
-    loop.save(agent=a.agent, every=a.every, held=held, built=[], aside=[], tries={}, begun=left, ended=None, at_once=a.at_once,
+    loop.save(agent=a.agent, reviewer=a.reviewer, broken_starts=BROKEN_STARTS, every=a.every, held=held, built=[], aside=[], tries={}, begun=left, ended=None, at_once=a.at_once,
               doing="starting", since=git(loop.project, "rev-parse", "--short", "HEAD").stdout.strip(), tick=a.tick)
     detached = ({"creationflags": 0x00000008 | 0x00000200} if WINDOWS  # DETACHED_PROCESS, NEW_PROCESS_GROUP
                 else {"start_new_session": True})
@@ -377,7 +404,7 @@ def status(loop: Loop) -> int:
           else "OFF — it died without ending (the machine restarted?); start it again to go on")
     print("built: " + (", ".join(f"{n:02d}" for n in state["built"]) or "none yet"))
     if state["aside"]:
-        print("set aside after two tries: " + ", ".join(f"{n:02d}" for n in state["aside"]))
+        print("set aside after its tries: " + ", ".join(f"{n:02d}" for n in state["aside"]))
     for f in sorted((loop.home / "questions").glob("*.md")):
         print(f"\nQUESTION, phase {f.stem}:\n{f.read_text('utf-8').strip()}")
     print("\nlast lines of the log:\n" + "\n".join((loop.home / "log.txt").read_text("utf-8").splitlines()[-6:]))
@@ -400,12 +427,14 @@ def answer(loop: Loop, number: int, text: str) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("what", choices=("start", "status", "answer", "stop", "run"))
+    ap.add_argument("what", choices=("start", "status", "answer", "side", "stop", "run"))
     ap.add_argument("project", type=Path)
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--held", default="", help="open phases that wait for a person from the start")
     ap.add_argument("--every", type=float, default=10, help="minutes between tries while a limit lasts")
     ap.add_argument("--agent", default=AGENT, help="the agent's command; it reads its task from standard input")
+    ap.add_argument("--side", type=int, help=f"phases at once, each in a copy of its own, up to {_crew.MOST}")
+    ap.add_argument("--reviewer", default="", help="with --side: the command of the agent that reviews")
     ap.add_argument("--now", action="store_true")
     ap.add_argument("--tick", type=float, default=5, help=argparse.SUPPRESS)
     ap.add_argument("--at-once", type=float, default=AT_ONCE, help=argparse.SUPPRESS)
@@ -425,6 +454,15 @@ def main() -> int:
         if len(a.rest) != 2 or not a.rest[0].isdigit():
             ap.error('answer needs the phase and the text: answer <project> 07 "…"')
         return answer(loop, int(a.rest[0]), a.rest[1])
+    if a.what == "side":
+        if len(a.rest) != 1 or not a.rest[0].isdigit():
+            ap.error("side needs a number: side <project> 2")
+        if not (loop.home / "side").is_file():
+            print("This loop was not started with --side; it builds one phase at a time.", file=sys.stderr)
+            return 1
+        (loop.home / "side").write_text(a.rest[0], "utf-8")
+        print(f"From now on up to {min(int(a.rest[0]), _crew.MOST)} at once." if int(a.rest[0]) else "It starts nothing new; what is being built goes on.")
+        return 0
     if not alive(loop.state().get("pid")):
         print("No loop is running on this project.")
         return 0

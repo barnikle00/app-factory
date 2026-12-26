@@ -484,4 +484,8 @@ from outside the copies: `close` deletes the folder. Then, per wave:
 5. A phase that ends `partial` or `blocked` does not hold back the one beside it. Its copy stays, uncommitted, and
    the run stops after the wave. **Never remove a copy whose work has not landed.**
 
-Two at a time is the ceiling: two builders use the limit twice as fast and share the machine that runs the tests.
+Two at a time is the ceiling here: two builders use the limit twice as fast and share the machine that runs the tests.
+(`build-loop --side` goes to four, on the user's word: there a program, not this chat, keeps the phases apart.)
+
+**When `build-loop --side` gave you your part,** its text says which steps are yours; do those and end. The other steps
+are done by other agents after you, and the lines above about landing and paperwork are for whoever has them.

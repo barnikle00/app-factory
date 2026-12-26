@@ -40,6 +40,27 @@ start it again after it ended: that is the user's word each time.
    it is on and how to end it. Another agent than Claude: `--agent "<command>"`; it reads its task from standard input,
    must be able to work without asking, and the git-level commit lock must be on (`git config core.hooksPath`).
 
+### Several phases at once: `--side 2` (up to 4)
+
+Offer it when `phase-plan.py` shows phases that go together; one at a time stays the default, and the number is the
+user's: more at once finishes sooner and empties the usage limit faster. Then every phase is built in a copy of its own,
+beside the project:
+
+- one agent builds; a program runs the factory's mechanical rules (`phase-check.py`); two other agents review it, the
+  design and the code, and neither has seen the builder's reasoning; what they find goes back to a builder. Three
+  builders at most, then the phase is set aside with its copy kept;
+- the phases land one at a time: full suite, one commit. Only the very files that were reviewed can land;
+- `--reviewer "<command>"` gives the reviews to another agent or model; without it the same command is used, fresh;
+- `build-loop.py side <project> <N>` changes the number while it runs; 0 starts nothing new;
+- the project itself stays free: something urgent is fixed and committed there, and the next landing waits for it. So
+  here «Do not work in the project» below is about the copies, `<project>-phase-NN`.
+
+### A project the factory did not build
+
+`${CLAUDE_PLUGIN_ROOT}/scripts/adopt.py <project>`, on the user's word. It adds the commit lock and nothing else
+(`.factory-lock`, never `.factory`): untested code is not committed, and the project's look, style and architecture stay
+as they are. It names what the loop still needs: phase rows it can read, and a check that the open ones are truly open.
+
 ## While it is on
 
 - **"How is it doing?"** → `build-loop.py status <project>`: what was built, what it is doing, the questions.
@@ -57,4 +78,4 @@ unfinished work in the tree. It also ends by itself: every phase built, or every
 Its last agent writes the one run report.
 
 After it ends, check before you speak: `git log`, the register, `status`. Tell the user what was built, then what waits
-for them. A phase set aside after two tries has its work in `git stash`: name it, and never drop it.
+for them. A phase set aside has its work in `git stash`, or with `--side` in its copy: name it, and never drop it.

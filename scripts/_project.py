@@ -17,6 +17,9 @@ bot both load at startup. One line in, a dashboard that does not start out.
 The marker is a file named `.factory` at the project root, written by build-spec
 when it scaffolds a new app. No marker, no factory rules. Adding one to an
 existing project is a deliberate retrofit decision, never a side effect.
+
+An older project may take the commit lock alone: a file named `.factory-lock` (adopt.py writes it).
+Untested code is then not committed, and nothing else of the factory applies to it.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from __future__ import annotations
 from pathlib import Path
 
 MARKER = ".factory"
+LOCK_ONLY = ".factory-lock"
 
 
 def factory_root(path: Path) -> Path | None:
@@ -37,3 +41,9 @@ def factory_root(path: Path) -> Path | None:
 
 def is_factory_project(path: Path) -> bool:
     return factory_root(path) is not None
+
+
+def is_locked_project(path: Path) -> bool:
+    """Its commits must be tested: a factory project, or an older one that took the lock alone."""
+    p = Path(path).expanduser().resolve()
+    return is_factory_project(p) or any((d / LOCK_ONLY).is_file() for d in (p, *p.parents))

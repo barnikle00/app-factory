@@ -116,7 +116,7 @@ Start in an empty folder and say:
 | "design the architecture" | `design-architecture` | `ARCHITECTURE.md`, ten founding decisions (ADRs) with machine-checkable rules, and `TRACE.md` mapping every design item to where it will be built |
 | "build the spec" | `build-spec` | the scaffolded app (settings, database, sign-in, health, jobs, guarded outside writes, a green test suite) and a phased spec |
 | "start project X" / "run phases" | supervised build / `run-phases` | one phase at a time with your approval, or several in a row (or two side by side) behind mechanical gates |
-| "build loop" | `build-loop` | off unless you ask: phase after phase, through usage limits, until what is left needs you |
+| "build loop" | `build-loop` | off unless you ask: phase after phase, up to four side by side, through usage limits, until what is left needs you |
 | "final check" | `final-check` | a verdict page you can read: every design promise, green or red |
 | "handover X" | `handover` | after your deploy: a go-live booklet, a preview of every outside write, and a session where you do your real tasks on the live app |
 
