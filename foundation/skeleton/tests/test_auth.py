@@ -24,7 +24,10 @@ def test_the_initial_password_has_no_digit_and_no_I_or_O():
 def test_a_session_ticket_round_trips_and_a_forged_one_is_refused():
     token = tickets.issue(AUTH, colleague_id=7, password_changed_at=CHANGED)
     assert tickets.read(AUTH, token) == tickets.Ticket(7, tickets.stamp(CHANGED))
-    assert tickets.read(AUTH, token[:-2] + "xx") is None
+    # Not the last letter: some of its bits mean nothing, and once in some 900 runs
+    # the "forged" ticket was the real one.
+    forged = token[:-10] + ("A" if token[-10] != "A" else "B") + token[-9:]
+    assert tickets.read(AUTH, forged) is None
     assert tickets.read(AUTH, None) is None
 
 

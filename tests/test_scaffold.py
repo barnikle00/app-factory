@@ -35,7 +35,8 @@ def scaffold(tmp_path: Path, *, profile: str, prototype: bool) -> Path:
     if prototype:                        # a design that names its own prototype skips step 3
         (project / "DESIGN-V1.md").write_text("Reference implementation: `prototype/v1.html`\n")
     r = run(plugin, project, *(["--profile", profile] if profile else []))
-    assert r.returncode == 0, (r.stdout[-3000:], r.stderr[-3000:])
+    print(r.stdout[-6000:], r.stderr[-3000:])  # shown whole when this fails; inside the assert pytest cuts it short
+    assert r.returncode == 0
     return project
 
 
