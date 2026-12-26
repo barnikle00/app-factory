@@ -37,8 +37,6 @@ import contextlib
 import json
 import os
 import re
-import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -47,19 +45,13 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _agents  # noqa: E402
 import _crew  # noqa: E402
 import _phases  # noqa: E402
 import busy  # noqa: E402
 from _git import git, git_dir, toplevel, working_tree_id  # noqa: E402
 from _here import WINDOWS, patiently  # noqa: E402
 
-# A classifier reviews each action, and what would need a person's permission is refused, not waited for.
-# The task arrives on the agent's standard input: no length limit, no quoting, the same on every system.
-AGENT = "claude -p --output-format json --permission-mode auto --permission-prompts none"
-LIMIT = re.compile(r"hit your [\w -]*limit|usage limit|rate[_ ]limit|out of (?:usage )?credits", re.I)
-# The internet or the service was away. It says nothing about the agent, so it is waited for and never counted.
-OFFLINE = re.compile(r"no connection\b|network (?:issue|error)|connection error|unable to connect|could ?n[o']t resolve host|fetch failed|"
-                     r"getaddrinfo|ENOTFOUND|ENETUNREACH|ECONNRESET|ETIMEDOUT", re.I)
 OFFLINE_EVERY = 3  # minutes at most between two tries: a connection comes back sooner than a limit
 # Kept when the loop is started from inside a chat: how this person signs in, and where their settings are.
 KEPT = re.compile(r"CLAUDE_(CONFIG_DIR|CODE_(OAUTH_TOKEN|USE_\w+|SKIP_\w+_AUTH|GIT_BASH_PATH))$")
@@ -159,15 +151,10 @@ def end_tree(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
-def agent_command(line: str) -> list[str]:
-    program, *rest = shlex.split(line, posix=not WINDOWS)
-    return [shutil.which(program) or program, *rest]  # on Windows this also finds claude.cmd
-
-
 def workspace(project: Path) -> Path:
     """Where the agent starts: the nearest folder that serves the skills, else the project itself."""
     for folder in (project, *project.parents):
-        if (folder / ".claude/skills/run-phases/SKILL.md").is_file():
+        if any((folder / served / "skills/run-phases/SKILL.md").is_file() for served in (".claude", ".agents")):
             return folder
     return project
 
@@ -187,17 +174,20 @@ def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tup
     env.setdefault("BASH_DEFAULT_TIMEOUT_MS", str(10 * 60 * 1000))
     env["FACTORY_ROUND"] = f"{loop.project.name}/{name}"
     state = loop.state()
-    command = (reviewer and state.get("reviewer")) or state["agent"]
+    last, copy = out.with_suffix(".last"), loop.project.with_name(f"{loop.project.name}-phase-{name[:2]}")
+    command, by_stdin = _agents.command((reviewer and state.get("reviewer")) or state["agent"], prompt, last,
+                                        copy if copy.is_dir() else loop.project)
     own_group = {} if WINDOWS else {"start_new_session": True}
     with out.open("wb") as f:
         try:
-            proc = subprocess.Popen(agent_command(command), cwd=workspace(loop.project),
+            proc = subprocess.Popen(command, cwd=workspace(loop.project),
                                     stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT, env=env, **own_group)
         except OSError as e:
             loop.log(f"the agent could not be started: {e}")
             return "broken", ""
         with contextlib.suppress(OSError), proc.stdin:  # it may have died already; its exit code says so below
-            proc.stdin.write(prompt.encode("utf-8"))
+            if by_stdin:
+                proc.stdin.write(prompt.encode("utf-8"))
         while proc.poll() is None:
             time.sleep(loop.state().get("tick", 5))
             if loop.told_to_stop() == "now":
@@ -206,17 +196,7 @@ def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tup
             if time.monotonic() - began > HOURS_PER_PHASE * 3600:
                 end_tree(proc)
                 return "late", ""
-    said = out.read_text("utf-8", "replace")
-    failed = proc.returncode != 0
-    with contextlib.suppress(ValueError, AttributeError):  # Claude's JSON result; another agent has only its exit code
-        result = json.loads(said.strip().splitlines()[-1]) if said.strip() else {}
-        failed = failed or bool(result.get("is_error"))
-        said = str(result.get("result", said))
-    if failed:  # only a failed agent is asked why: a good one may well write about limits
-        return "limit" if LIMIT.search(said[-3000:]) else "offline" if OFFLINE.search(said[-400:]) else "broken", said
-    if LIMIT.search(said[-300:]) and len(said) < 600:  # a limit told politely: nothing but the notice, exit code 0
-        return "limit", said
-    return "ended", said
+    return _agents.outcome(out.read_text("utf-8", "replace"), proc.returncode, last)
 
 
 def wait_out(loop: Loop, n: int, how: str, said: str, before: str | None) -> str:
@@ -459,9 +439,9 @@ def main() -> int:
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--held", default="", help="open phases that wait for a person from the start")
     ap.add_argument("--every", type=float, default=10, help="minutes between tries while a limit lasts")
-    ap.add_argument("--agent", default=AGENT, help="the agent's command; it reads its task from standard input")
+    ap.add_argument("--agent", default="claude", help="claude, codex, antigravity, or a command of your own")
     ap.add_argument("--side", type=int, help=f"phases at once, each in a copy of its own, up to {_crew.MOST}")
-    ap.add_argument("--reviewer", default="", help="with --side: the command of the agent that reviews")
+    ap.add_argument("--reviewer", default="", help="with --side: the agent that reviews, named the same way")
     ap.add_argument("--now", action="store_true")
     ap.add_argument("--tick", type=float, default=5, help=argparse.SUPPRESS)
     ap.add_argument("--at-once", type=float, default=AT_ONCE, help=argparse.SUPPRESS)

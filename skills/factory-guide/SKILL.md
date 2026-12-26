@@ -85,9 +85,34 @@ new machine: it lists what is missing (ruff, uv, Docker, playwright) and how to 
 
 Skills name scripts as `${CLAUDE_PLUGIN_ROOT}/scripts/…` and starter files as
 `${CLAUDE_PLUGIN_ROOT}/foundation/…`. Claude Code fills that variable in. If you ever see it
-literally, unexpanded, in a command you are about to run, do not guess a path: find the folder that
-holds `.claude-plugin/plugin.json` with `"name": "app-factory"` (search under `~/.claude/plugins`, or
-the directory given to `--plugin-dir`), and use that folder in its place.
+literally, unexpanded, in a command you are about to run, do not guess a path: it is the folder two above the one this
+file was read from (`<it>/skills/factory-guide/SKILL.md`), the one that holds `.claude-plugin/plugin.json` with
+`"name": "app-factory"`. Put its full path there, in every command.
+
+## Outside Claude Code: Codex and Antigravity
+
+The skills are written in Claude Code's words. The process, the scripts and the rules are the same everywhere; only
+these stand-ins differ. Use the nearest thing your tool has now, whatever it is called there:
+
+| The skill says | Codex | Antigravity |
+|---|---|---|
+| `/app-factory:<skill>` | name the skill in words, or pick it from the list | the same |
+| `AskUserQuestion`, picks | your question tool, else numbered options in chat, one question at a time, and wait | the same |
+| a fresh subagent, a fresh reviewer | spawn a new agent with the brief as its whole task; this file asks for it, so do not wait to be told | `invoke_subagent`, with a new one each time |
+| publish as an Artifact | the file way under *Showing things* | the same; its own Artifacts are for plans, not for the prototype |
+| `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` |
+
+- **No way to start a second agent?** Then a review by you is not a review. Say so to the user, and let another tool review
+  (`build-loop` with `--reviewer`), or a new session that is given only the brief.
+- **Read a skill to its last line.** Some tools show only the first part of a long file; `run-phases` is one.
+- **The hooks are the same gates** (`scripts/hook.py` translates), but they run only when the tool runs them. Codex
+  skips them until the user has looked at them and trusted them, and again after an update. In Antigravity they do not
+  run on Windows, and it is not proven that they run in its IDE. So at the first work in a project, look: a refused command is
+  the proof. Run `git commit --dry-run --no-verify -m x` in the factory project: it can commit nothing, and the hooks refuse it.
+  Not refused by them → tell the user, and run `${CLAUDE_PLUGIN_ROOT}/scripts/phase-check.py <project>` yourself after
+  each piece of work.
+- **The commit lock does not depend on any of this**: git runs it. See that `git config core.hooksPath` in the project
+  names the factory's `githooks`.
 
 ## The operating rules
 

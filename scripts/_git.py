@@ -14,6 +14,9 @@ from pathlib import Path
 
 
 def git(repo: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
+    # Without this a mere `git status` locks the index for a moment to tidy it. The build loop looks every few seconds,
+    # and the person's own `git commit` in that moment was refused («index.lock: File exists», 2026-12-26).
+    env = {**(os.environ if env is None else env), "GIT_OPTIONAL_LOCKS": "0"}
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=env)
 
 

@@ -38,8 +38,14 @@ start it again after it ended: that is the user's word each time.
    - with the internet away it waits and tries again every few minutes, however long, and goes on by itself;
    - a decision of theirs waits; a deploy or a real run is never made.
 5. `${CLAUDE_PLUGIN_ROOT}/scripts/build-loop.py start <project> [--held 07,09]`, then `status`, and tell them
-   it is on and how to end it. Another agent than Claude: `--agent "<command>"`; it reads its task from standard input,
-   must be able to work without asking, and the git-level commit lock must be on (`git config core.hooksPath`).
+   it is on and how to end it. Which agent builds: Claude Code unless you say another, so **outside Claude Code name your own
+   tool**: `--agent codex` or `--agent antigravity` (its command-line program, `codex` or `agy`, must be installed and signed
+   in). Any other: `--agent "<command>"`; it reads its task from standard input, or where the command says `{task}`. It must be
+   able to work without asking, and the git-level commit lock must be on (`git config core.hooksPath`).
+   - From inside Codex, start the loop outside its sandbox (ask for that permission, or give the user the line for their own
+     terminal): a loop started inside keeps the sandbox, and has no network and may not commit.
+   - Antigravity refuses, without asking, what would need a permission. With `--side` it writes in the copies beside the
+     project, so the user first allows that and the test commands under `permissions.allow` in its settings.
 
 ### Several phases at once: `--side 2` (up to 4)
 
@@ -52,7 +58,8 @@ beside the project:
   who repairs every place of the same kind, and is reviewed again. Nobody is asked for that. The phase is set aside, with
   its copy kept, only when the same fault is still there after two repairs, or after five builders;
 - the phases land one at a time: full suite, one commit. Only the very files that were reviewed can land;
-- `--reviewer "<command>"` gives the reviews to another agent or model; without it the same command is used, fresh;
+- `--reviewer` gives the reviews to another agent or model, named as for `--agent`: Codex builds and Claude Code reviews,
+  `--agent codex --reviewer claude`. Without it the same one is used, fresh;
 - `build-loop.py side <project> <N>` changes the number while it runs; 0 starts nothing new;
 - the project itself stays free: something urgent is fixed and committed there, and the next landing waits for it. So
   here «Do not work in the project» below is about the copies, `<project>-phase-NN`.

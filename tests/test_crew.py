@@ -4,6 +4,7 @@ The agents are stand-ins; what is tested is who is asked what, in which folder, 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -336,3 +337,15 @@ def test_what_is_open_is_closed_once_before_a_real_run_and_the_rest_is_told(worl
     assert "LAST 01-review-code-1" in lines and "LAST 02" not in lines and "FOUND 01 The phase is right" in lines
     question = (world / "app/.git/factory-loop/questions/01.md").read_text()
     assert "real run possible" in question and "still open: sign-up has no limit" in question
+
+
+def test_looking_at_a_project_never_locks_it_for_the_person(world):
+    """`git status` rewrites the index when a file's time changed; the loop's looking may not, or a commit beside it is refused."""
+    from _git import git as look
+    index, f = world / "app/.git/index", world / "app/shared.txt"
+    f.write_text(f.read_text())
+    os.utime(f, (1, 1))
+    before = index.read_bytes()
+    assert look(world / "app", "status", "--porcelain").stdout == "" and index.read_bytes() == before
+    git(world / "app", "status", "--porcelain")
+    assert index.read_bytes() != before  # so the test would see it

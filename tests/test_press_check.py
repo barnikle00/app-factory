@@ -126,7 +126,7 @@ def test_every_way_a_button_can_fail_is_named(tmp_path, site):
 
 
 def test_a_route_parameter_fills_in_the_screen(tmp_path, site):
-    p = project(tmp_path / "p")
+    p = project(tmp_path / "p", click_ms=10_000)  # not about time: a busy machine may be slow
     out = tmp_path / "press"
     run("press-check.py", str(p), "--base-url", site, "--param", "id=7", "--out", str(out))
     assert results(out)["B-Open"] == "ok"
@@ -195,7 +195,7 @@ def test_the_verdict_page_can_be_written_in_persian(tmp_path, site):
 def test_a_button_inside_a_tab_is_found_through_its_own_route(tmp_path, site):
     """43 of the first factory app's 79 buttons sat in tabs, dialogs and later steps, and press-check only
     opened each screen's first view. A row that names the state that shows it is pressed there."""
-    p = project(tmp_path / "p")
+    p = project(tmp_path / "p", click_ms=10_000)  # not about time: a busy machine may be slow
     (p / "design" / "40-screens.md").write_text("## 4.8 Tabs\n", encoding="utf-8")
     base = "| id | design | item | built in | phase | verified by | status |\n|---|---|---|---|---|---|---|\n"
     screen = "| S-4.8 | 40-screens §4.8 | Tabs | route: /tabs · app/x.py | 1 | tests/t.py | done |\n"

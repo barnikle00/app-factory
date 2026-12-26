@@ -1,6 +1,6 @@
 # app-factory
 
-A Claude Code plugin that turns "build me an app" into a **gated process** instead of one long,
+A plugin for Claude Code, and new for Codex and Antigravity, that turns "build me an app" into a **gated process** instead of one long,
 drifting conversation.
 
 An idea goes through a fixed set of steps. Each step is its own skill and writes only its own artifact, so a
@@ -16,7 +16,7 @@ idea ─► design-task ─► design-architecture ─► build-spec ─► buil
                         design item            phase
 ```
 
-**The easiest way in:** give this page's address to Claude Code and say *"I want to build an app with this"*. It will
+**The easiest way in:** give this page's address to Claude Code, Codex or Antigravity and say *"I want to build an app with this"*. It will
 explain, ask, and install.
 
 ## If you are an agent and someone gave you this address
@@ -33,17 +33,18 @@ them points 2 to 4 first, and wait.
    a computer: a booking page, a panel, a dashboard, an internal tool, a bot with an admin side. It does not build apps
    for a phone's app store, static sites, games or desktop programs: for those, do not install it.
 3. **Say what it asks of them, before the yes.**
-   - Their answers, and for a real app many sessions of their Claude usage.
+   - Their answers, and for a real app many sessions of their usage with you.
    - The factory builds and tests on their own computer. It does not put the app online: for other people to use it, it
      needs a server and an address, which cost money and are a step of their own, after the building.
-   - It adds hooks to Claude Code: small checks that act only in projects the factory built (*What runs on your machine*).
+   - It adds hooks to your tool: small checks that act only in projects the factory built (*What runs on your machine*).
    - Interview and prototype need nothing more. For the building, a few free tools are installed later (Docker is the big
      one); the factory names each and how to get it.
-4. **Check the computer.** This must be Claude Code: the checks are its hooks. If you are another agent, say so and send
-   them to <https://code.claude.com>; do not copy the skills out and imitate the process. Then `git --version`, and a
+4. **Check the tool and the computer.** Claude Code is where the factory was made and proven. Codex and Antigravity are new and
+   not yet proven on a real build (*Codex and Antigravity*, below): if you are one of them, say so and let them choose. If you are any
+   other agent, say that it does not run in you; do not copy the skills out and imitate the process. Then `git --version`, and a
    Python 3.11 or newer (`python3 --version`; on Windows `python --version`). On Windows it also needs
    Git for Windows; say that Windows is new here (*What it is for*, below).
-5. **After their yes, install it**, in the shell, and look that it is there:
+5. **After their yes, install it**, in the shell, and look that it is there (Codex and Antigravity: the lines under *Install*):
 
    ```bash
    claude plugin marketplace add barnikle00/app-factory
@@ -99,7 +100,20 @@ not apply; the first skill says so up front.
 /plugin install app-factory@app-factory
 ```
 
-Then, once per machine, ask Claude to *run the factory doctor* (it runs `scripts/doctor.py`) to check
+### Codex and Antigravity
+
+| | In the terminal | Then |
+|---|---|---|
+| **Codex** | `codex plugin marketplace add barnikle00/app-factory`<br>`codex plugin add app-factory@app-factory` | open `/hooks` (in the app: Settings > Hooks), read them and trust them. Until then, and after each update, Codex skips them |
+| **Antigravity** | `agy plugin install https://github.com/barnikle00/app-factory` | look under `/hooks` that they are there |
+
+**New on 26 December 2026, and only its parts are tested:** the messages of both tools, as their own documents describe them,
+go through the same guards with the same answers, and the build loop starts both programs the way their documents say. Nobody has
+yet installed it in either or built an app with it there. Not covered: Antigravity's hooks on Windows, and whether its IDE
+runs the hooks of a plugin. The commit lock is run by git and holds in every tool. Please
+[say how it went](https://github.com/barnikle00/app-factory/issues/new/choose).
+
+Then, once per machine, ask your agent to *run the factory doctor* (it runs `scripts/doctor.py`) to check
 what the gates need.
 
 It needs Python 3.11+ and git, and reports how to install the rest: `ruff` (lint on every write),
@@ -149,7 +163,7 @@ of one file. Not yet: a whole app from the first phase to the last, or the loop 
 | | |
 |---|---|
 | `skills/` | `factory-guide`, `design-task`, `design-architecture`, `build-spec`, `run-phases`, `build-loop`, `final-check`, `handover`, `design-system` |
-| `hooks/hooks.json` | session brief, commit lock, the shell guard, and the edit-time checks (format+lint, 500-line limit, ADR rules, design linter) |
+| `hooks/hooks.json` | (`hooks/codex.json` and `hooks.json` are the same for Codex and Antigravity, through `scripts/hook.py`) session brief, commit lock, the shell guard, and the edit-time checks (format+lint, 500-line limit, ADR rules, design linter) |
 | `scripts/` | the gate scripts the skills and hooks call (`trace-check`, `architecture-check`, `press-check`, `budget-check`, `verified`, `doctor`, …) |
 | `githooks/` | the same commit lock run by git itself, for commits made outside Claude Code |
 | `foundation/skeleton/` | the starter kit every new app begins from — FastAPI, PostgreSQL, sign-in, health, jobs, the outside-write guard |

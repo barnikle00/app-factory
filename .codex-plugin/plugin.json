@@ -1,0 +1,28 @@
+{
+  "name": "app-factory",
+  "version": "0.6.0",
+  "description": "A gated process for building a real app: design interview, locked design, architecture decisions that are enforced by hooks, a phased spec, unattended phase runs behind mechanical gates, and a final check that proves the build matches the design.",
+  "author": {
+    "name": "barnikle00"
+  },
+  "homepage": "https://github.com/barnikle00/app-factory",
+  "repository": "https://github.com/barnikle00/app-factory",
+  "license": "MIT",
+  "keywords": [
+    "process",
+    "architecture",
+    "adr",
+    "hooks",
+    "workflow",
+    "quality-gates"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex.json",
+  "interface": {
+    "displayName": "App Factory",
+    "shortDescription": "Build a real app through gates",
+    "longDescription": "A gated process for building a real app: design interview, locked design, architecture decisions that are enforced by hooks, a phased spec, unattended phase runs behind mechanical gates, and a final check that proves the build matches the design.",
+    "developerName": "barnikle00",
+    "category": "Coding"
+  }
+}

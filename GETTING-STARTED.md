@@ -7,7 +7,8 @@ and tell us when it is not.
 
 - **macOS, Linux or Windows**, with `git` and **Python 3.11 or newer**. On Windows, also
   install [Git for Windows](https://git-scm.com), whose shell runs the factory's hooks.
-- **Claude Code** (the plugin runs inside it).
+- **Claude Code** (the plugin runs inside it). Codex and Antigravity are new: the README's *Codex and Antigravity* says how to
+  install it there and what is not proven yet. The words below are for Claude Code.
 - For building (not for the design steps): `ruff`, `uv`, **Docker** (running; or a PostgreSQL of your own,
   see the README), and `playwright`.
   You can start the design interview without them and install them when you reach the build.
