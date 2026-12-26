@@ -68,6 +68,7 @@ as they are. It names what the loop still needs: phase rows it can read, and a c
 - **"How is it doing?"** → `build-loop.py status <project>`: what was built, what it is doing, the questions.
   Give the questions first, as picks with your recommendation (rule 11 in `factory-guide`).
 - **An answer** → `build-loop.py answer <project> <NN> "<the decision, with their words>"`. Never answer for them.
+  A question about a real run carries what the reviews left open: say it with the question, in one line.
   For a real run: make it with them as `run-phases` condition 8 says; its defects become one fix phase that
   the later phases depend on; then answer with what was run and what was found.
 - **Do not work in the project** while the loop is on. Something urgent → `stop`, wait until `status` says OFF, work.

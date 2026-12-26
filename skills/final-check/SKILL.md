@@ -85,8 +85,9 @@ A mismatch quotes **both** sides. "Looks different" is not a mismatch.
 whether it holds up — the risks that sit *between* phases, which no per-phase review sees. One
 fresh read-only subagent runs `ponytail-audit` (or, without the ponytail plugin, the same order by
 hand: map the entry points, how data moves and the expected load; then bug, risk, scale, missing
-test, speed, lean). **Must fix** findings join the fix phase like a mismatch; **Should fix** and the
-lean total go to the user as their own section, so the size the app could lose is in front of them
+test, speed, lean). **Must fix** findings join the fix phase like a mismatch, and so do the
+technical **Should fix** ones, those that change neither the design nor what a user sees: an app does not go live with a
+known fault that nobody was told of. A **Should fix** that would change one of these, whatever is still open, and the lean total go to the user as their own section, so the size the app could lose is in front of them
 before they are ever asked to raise a budget.
 
 ## Fixing what it finds

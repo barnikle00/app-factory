@@ -330,7 +330,10 @@ repair looks at the repair, and at the other places where the same rule can be b
 Should fix / Nice to have**, and a last line `Lean: -N lines possible`. **Must fix** makes the phase
 `partial`, exactly like a 3b mismatch (one retry with those findings verbatim as its criteria).
 **Should fix** and **Lean** go into the run report, so the user sees the size each phase could have
-saved, phase by phase, not only at the budget. Where a finding contradicts the locked design, the
+saved, phase by phase, not only at the budget. **In the phase marked `real run`** the technical Should fix findings still
+open, its own and the earlier phases', are repaired too, in one more round and without asking: the real run is where a
+stranger can first reach them. Out of it stay what a later phase's prompt already holds and what would change the design
+or what a user sees; those go to the user with the question of condition 8. Where a finding contradicts the locked design, the
 design wins and the finding goes to `UNSURE`.
 
 **4 — Finish the paperwork, before the full run.** The lock compares the whole tree, so a line written
@@ -387,7 +390,7 @@ Stop the run, report where it stopped and why, and leave the tree committed and 
    verified like any other.
 8. **The phase marked `real run` in the register is committed.** Stop, and put the real run to
    the user in plain words: what will be started where, which real systems it reads, that it
-   writes nothing, and how it is undone. On the user's go the app runs **read-only** against them; every
+   writes nothing, how it is undone, and in one line **what the reviews left open**, or that nothing is. On the user's go the app runs **read-only** against them; every
    defect it finds becomes one fix phase, built and green before any later phase starts. This is
    where the first factory app found eight defects in a day — after its last phase instead of its sixth.
 

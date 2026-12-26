@@ -245,9 +245,12 @@ def ask_for_real_runs(loop: Loop, phases: dict[int, _phases.Phase]) -> None:
     built = loop.state()["built"]
     for n in [p.number for p in phases.values() if p.done and p.real_run and p.number in built
               and not loop.path("answers", p.number).is_file() and not loop.path("questions", p.number).is_file()]:
+        left = loop.home / "findings" / f"{n:02d}-open.md"
+        still_open = left.read_text("utf-8").strip() if left.is_file() else f"see «What is left» and «Should fix» in {loop.home / 'report.md'}"
         loop.path("questions", n).write_text(
             f"Phase {n:02d} is built and makes the real run possible: {phases[n].title}\n"
-            "The run itself is the person's: what starts, where, what it reads, and that it writes nothing.\n", "utf-8")
+            "The run itself is the person's: what starts, where, what it reads, and that it writes nothing.\n"
+            f"Tell them with the question, in one line, what is still open: {still_open}\n", "utf-8")
 
 
 def build(loop: Loop) -> str:

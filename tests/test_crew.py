@@ -64,6 +64,8 @@ elif prompt.startswith("Only review"):
     if what == "touch": (copy / "mess.py").write_text("y = 1\n")
     if what == "silent": print("Looks fine to me."); sys.exit(0)
     if what == "still": print("1. wrong colour\n**STILL THERE: wrong colour**\nVERDICT: fail"); sys.exit(0)
+    if "LEFT OPEN" in prompt: said(f"LAST {name}")
+    if what == "open": print("1. sign-up has no limit\n**LEFT OPEN: sign-up has no limit**\nVERDICT: pass"); sys.exit(0)
     print("1. wrong colour\nSTILL THERE: none\nVERDICT: fail" if what == "fail" else "MISMATCHES: none\n**VERDICT: pass**")
 else:
     what = move(f"finish-{n}"); said(f"{time.time()} start {name} {who} {'cut' if 'was cut off' in prompt else 'new'}")
@@ -319,3 +321,18 @@ def test_the_mechanical_check_stops_a_phase_of_a_factory_project(world):
     (app / "big.py").write_text("\n".join(f"x{i} = {i}" for i in range(600)) + "\n")
     r = subprocess.run([sys.executable, str(SCRIPTS / "phase-check.py"), str(app)], capture_output=True, text=True)
     assert r.returncode == 1 and "size-guard.py" in r.stdout
+
+
+def test_what_is_open_is_closed_once_before_a_real_run_and_the_rest_is_told(world):
+    r = world / "app/PROGRESS.md"
+    r.write_text(r.read_text().replace("01 a", "01 a — real run: read-only"))
+    commit(world / "app")
+    (world / "moves/code-01").write_text("open open")  # the second review still finds it: not a third time, the person hears it
+    (world / "moves/code-02").write_text("open")  # not a real run: it goes into the report, as before
+    start(world)
+    assert set(finish(world)["built"]) == {1, 2, 3}
+    lines = said(world)
+    assert lines.count("start 01-build-") == 2 and lines.count("start 02-build-") == 1
+    assert "LAST 01-review-code-1" in lines and "LAST 02" not in lines and "FOUND 01 The phase is right" in lines
+    question = (world / "app/.git/factory-loop/questions/01.md").read_text()
+    assert "real run possible" in question and "still open: sign-up has no limit" in question

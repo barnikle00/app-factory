@@ -36,6 +36,7 @@ STUCK = 2  # repairs in a row that left the same fault where it was: another one
 MOST = 4  # phases at once, whatever was asked: each is an agent, and later its reviewers
 VERDICT = re.compile(r"^\W*VERDICT\W+(pass|fail)\b", re.I | re.M)
 STILL = re.compile(r"^\W*STILL THERE\W+(?!none\b|no\b|nothing\b|n/a\b)\w", re.I | re.M)
+OPEN = re.compile(r"^\W*LEFT OPEN\W+(?!none\b|nothing\b|n/a\b)(\w.*)$", re.I | re.M)
 STATUS = re.compile(r"^\W*STATUS\W+(complete|partial|blocked)\b", re.I | re.M)
 
 BUILD = """Build phase {n:02d} of the project {project}, and only that phase, with the skill `run-phases`. You are its builder \
@@ -85,7 +86,20 @@ and the new files among those below): is the code right, safe and small? Do not 
 Answer with the numbered findings under Must fix / Should fix / Nice to have, each with a concrete case. Then one last line, \
 exactly `VERDICT: pass` or `VERDICT: fail`. Any Must fix is a fail, nothing else is. Must fix: a \
 case that can really happen in this app and breaks the design, a criterion, data, money or security, or a criterion without its \
-test. What the design does not say is Should fix at most."""
+test. What the design does not say is Should fix at most.{last}"""
+LAST = """
+The app's real run comes right after this phase, so what is open is closed now. Before the verdict write one line that begins \
+`LEFT OPEN: ` and names, on that same line, every Should fix that is still true in the code: yours, and those of the earlier \
+phases in {report} and {reviews}. Leave out what a later phase's prompt already holds, and what cannot be repaired without \
+changing the design or what a user sees. Nothing left: `LEFT OPEN: none`. This line does not change the verdict."""
+CLOSE = """The phase is right. Before the app's real run these technical findings are closed too, once, without asking the person:
+
+{left}
+
+Repair each in this copy, also one that an earlier phase left. If one turns out to need a change of the design or of what a user \
+sees, leave it as it is and say so in your notes; that is not a question for the person now. The whole review:
+
+{review}"""
 
 FINISH = """Phase {n:02d} of the project {project} is built and passed its reviews, and its whole change is on the project now, \
 staged. Do steps 4 and 5 of the skill `run-phases` for it, in {project}: the paperwork from {notes}, stage everything, the \
@@ -264,6 +278,7 @@ class Crew:
         answer = self.loop.path("answers", n)
         fields = {"n": n, "project": self.project, "copy": copy, "files": "\n".join(files),
                   "decided": DECIDED.format(answer=answer) if answer.is_file() else "",
+                  "last": LAST.format(report=self.loop.home / "report.md", reviews=self.loop.home / "reviews") if phase and phase.real_run else "",
                   "prompt": phase.prompt if phase and phase.prompt else "(none: the register row is its text)"}
         before = known.get("read")  # the tree the last review read; none = nobody has read this phase yet
         fields["seen"] = LATER.format(findings=self.loop.home / "findings" / f"{n:02d}.md", copy=copy, before=before, tree=tree) \
@@ -286,6 +301,14 @@ class Crew:
         if failed:
             return self.back(n, "a review found something", "\n\n---\n\n".join(map(str, failed)),
                              still=any(STILL.search(str(text)) for text in failed))
+        left = OPEN.search(str(said["code"])) if phase and phase.real_run else None
+        still_open = self.loop.home / "findings" / f"{n:02d}-open.md"  # goes to the person with the question about the real run
+        still_open.unlink(missing_ok=True)
+        if left:
+            if not known.get("closed") and known["round"] <= ROUNDS - 2:  # room for this builder, and for one that repairs it
+                self.keep(n, closed=True)
+                return self.back(n, "right; what is still open is closed before the real run", CLOSE.format(left=left[1], review=said["code"]))
+            still_open.write_text(left[1].strip(" *`") + "\n", "utf-8")
         self.keep(n, step="land", reviewed=tree)
         return None
 
