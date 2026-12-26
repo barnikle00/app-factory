@@ -67,6 +67,14 @@ def test_a_factory_project_is_formatted_but_never_loses_an_import(tmp_path):
         "tracker's web app and bot from starting — it must be reported, never fixed")
 
 
+def with_system(project: Path) -> Path:
+    """The file scaffold.py lays down when the app takes the generic design system."""
+    macros = project / "app/web/templates/ds.html"
+    macros.parent.mkdir(parents=True)
+    macros.write_text("{% macro table() %}{% endmacro %}\n")
+    return project
+
+
 def test_the_design_linter_is_silent_in_an_existing_project(tmp_path):
     f = make(tmp_path, marked=False) / "app" / "page.html"
     f.write_text(BAD_TEMPLATE)
@@ -76,8 +84,23 @@ def test_the_design_linter_is_silent_in_an_existing_project(tmp_path):
         "instruction to break the page")
 
 
-def test_the_design_linter_fires_in_a_factory_project(tmp_path):
+def test_the_design_linter_is_silent_in_an_app_with_a_look_of_its_own(tmp_path):
+    """scaffold.py leaves the system out when the design names a prototype. phase-check.py stopped such an app before its first screen."""
     f = make(tmp_path, marked=True) / "app" / "page.html"
+    f.write_text(BAD_TEMPLATE)
+    r = hook("ds-lint.py", f)
+    assert r.returncode == 0 and not r.stderr
+
+
+def test_the_design_linter_leaves_vendored_files_alone(tmp_path):
+    f = with_system(make(tmp_path, marked=True)) / "app/web/static/vendor/kit/fold.css"
+    f.parent.mkdir(parents=True)
+    f.write_text("a { color: #123456 }\n")
+    assert hook("ds-lint.py", f).returncode == 0
+
+
+def test_the_design_linter_fires_in_an_app_that_has_the_system(tmp_path):
+    f = with_system(make(tmp_path, marked=True)) / "app" / "page.html"
     f.write_text(BAD_TEMPLATE)
     r = hook("ds-lint.py", f)
     assert r.returncode != 0 and "[D5]" in r.stderr

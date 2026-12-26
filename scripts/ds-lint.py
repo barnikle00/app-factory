@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-from _project import is_factory_project
+from _project import factory_root
 
 MODE_EXIT = 2  # blocking since 2026-09-30. Two weeks of the first factory app showed a warning is read and
 #   passed by: two test files crossed 500 lines under it. Exit 2 hands the finding back and the
@@ -36,6 +36,9 @@ MODE_EXIT = 2  # blocking since 2026-09-30. Two weeks of the first factory app s
 # are where the colours and the component rules legitimately live.
 SYSTEM_FILES = {"core.css", "ds.html", "base.html", "ds.js"}
 SYSTEM_DIR_MARKER = "foundation/design"
+# scaffold.py lays the system down only in an app whose design brings no prototype of its own. In any
+# other app "use ds.table()" names something that does not exist, and the app's own look is not a mistake.
+MACROS = "app/web/templates/ds.html"
 
 TEMPLATE_SUFFIXES = {".html", ".jinja", ".jinja2", ".j2"}
 STYLE_SUFFIXES = {".css"}
@@ -91,7 +94,13 @@ ALLOW = re.compile(r"ds-allow:\s*(D\d+)")
 
 
 def _skip(path: Path) -> bool:
-    return path.name in SYSTEM_FILES or SYSTEM_DIR_MARKER in path.as_posix()
+    # A vendored file is somebody else's and stays byte for byte as it came.
+    return path.name in SYSTEM_FILES or SYSTEM_DIR_MARKER in path.as_posix() or "vendor" in path.parts
+
+
+def uses_the_system(path: Path) -> bool:
+    root = factory_root(path)
+    return root is not None and (root / MACROS).is_file()
 
 
 def _applies(scope: str, path: Path) -> bool:
@@ -153,14 +162,14 @@ def _paths_from_hook_payload() -> list[Path]:
 
 
 def main(argv: list[str]) -> int:
-    # --any checks a file outside a factory project, by hand, on purpose. As a
-    # hook it never does: an existing project has no ds.html, so "use ds.table()"
-    # is not a repair instruction there — it is an instruction to break the page.
+    # --any checks a file of an app without the system, by hand, on purpose. As a
+    # hook it never does: without ds.html, "use ds.table()" is not a repair
+    # instruction — it is an instruction to break the page.
     force = "--any" in argv
     args = [a for a in argv[1:] if a != "--any"]
     paths = [Path(a) for a in args] or _paths_from_hook_payload()
     if not force:
-        paths = [p for p in paths if is_factory_project(p)]
+        paths = [p for p in paths if uses_the_system(p)]
     findings: list[str] = []
     for p in paths:
         if p.is_file():
