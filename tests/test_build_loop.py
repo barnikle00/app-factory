@@ -22,6 +22,7 @@ import json, os, pathlib, re, subprocess, sys, time
 prompt = sys.stdin.read(); here = pathlib.Path(__file__).parent; project = here / "app"
 def git(*a): subprocess.run(["git", "-C", str(project), *a], check=True, capture_output=True)
 assert os.environ["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] == "0"  # or a real agent loses its builders after ten minutes
+assert os.environ["BASH_DEFAULT_TIMEOUT_MS"] == "600000"  # or one command that hangs holds the whole round
 with (here / "prompts.txt").open("a") as f: f.write(prompt + "\\n=====\\n")
 if prompt.startswith("The unattended loop"): (here / "final").write_text(prompt); sys.exit(0)
 n = re.search(r"Build phase (\\d+)", prompt)[1]

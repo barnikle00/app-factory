@@ -181,7 +181,9 @@ def ask_agent(loop: Loop, prompt: str, name: str, reviewer: bool = False) -> tup
     # Claude without a window ends its builders ten minutes after its own last word, and a command in the
     # background after thirty: a phase, and a suite that waits for the test server, take longer.
     env.setdefault("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "0")  # none: this loop has HOURS_PER_PHASE
-    env.setdefault("BASH_DEFAULT_TIMEOUT_MS", str(2 * 3600 * 1000))
+    # After this a command is not ended: it goes on in the background and the agent has its hands free again. A long
+    # suite is not lost, and a command that waits for ever (`cat` with nothing to read) no longer holds the whole round.
+    env.setdefault("BASH_DEFAULT_TIMEOUT_MS", str(10 * 60 * 1000))
     env["FACTORY_ROUND"] = f"{loop.project.name}/{name}"
     state = loop.state()
     command = (reviewer and state.get("reviewer")) or state["agent"]

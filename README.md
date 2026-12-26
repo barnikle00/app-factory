@@ -122,6 +122,19 @@ Start in an empty folder and say:
 
 `factory-guide` is the map; ask "how does the factory work?" any time.
 
+### The build loop
+
+It is off until you ask for it, for one project at a time, and it never deploys. It waits by itself at a usage limit and while
+the internet is away, for as long as it takes; neither counts as a failure. It uses your usage limit to the end each time it opens.
+
+Built several at a time, each phase has a copy of the project of its own. One agent builds it and two others, which have not seen
+the builder's reasoning, review it. What they find goes back to a builder. You are asked when the design leaves something open, when
+the same fault is still there after two repairs, or after five builders.
+
+**How far it is proven (26 December 2026), on macOS only.** Three phases of a real app, and a real loss of connection in the
+middle, with other agents than Claude Code. With Claude Code: a small trial of two phases at once that changed the same lines
+of one file. Not yet: a whole app from the first phase to the last, or the loop on Windows, where only its tests run.
+
 ## The rules that never bend
 
 - **Nothing is built while the design is still being decided**, and nothing is deployed without an
