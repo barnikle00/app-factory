@@ -57,6 +57,8 @@ beside the project:
   design and the code, and neither has seen the builder's reasoning; what they find goes back to a builder,
   who repairs every place of the same kind, and is reviewed again. Nobody is asked for that. The phase is set aside, with
   its copy kept, only when the same fault is still there after two repairs, or after five builders;
+- each builder is given, one line each, what the code reviews of the app's other phases had to have fixed, so that a rule broken
+  once is not broken again on the next page;
 - the phases land one at a time: full suite, one commit. Only the very files that were reviewed can land;
 - `--reviewer` gives the reviews to another agent or model, named as for `--agent`: Codex builds and Claude Code reviews,
   `--agent codex --reviewer claude`. Without it the same one is used, fresh;

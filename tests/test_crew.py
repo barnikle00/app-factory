@@ -48,6 +48,8 @@ if prompt.startswith("Build phase"):
     notes = pathlib.Path(re.search(r"belongs there to (\S+?\.md):", prompt)[1])
     found = re.search(r"must be repaired is in (\S+?\.md):", prompt)
     if found: said("FOUND " + n + " " + pathlib.Path(found[1]).read_text().replace("\n", " | "))
+    before = re.search(r"other phases of this app is in (\S+?\.md),", prompt)
+    if before: said(f"EARLIER {name} " + pathlib.Path(before[1]).read_text().replace("\n", " | "))
     if what == "partial": (copy / f"p{n}.py").write_text("half\n"); notes.write_text("STATUS: partial\n"); sys.exit(0)
     shared = copy / "shared.txt"
     if what == "shared": shared.write_text(f"phase {n}\n")
@@ -65,6 +67,7 @@ elif prompt.startswith("Only review"):
     if what == "touch": (copy / "mess.py").write_text("y = 1\n")
     if what == "silent": print("Looks fine to me."); sys.exit(0)
     if what == "still": print("1. wrong colour\n**STILL THERE: wrong colour**\nVERDICT: fail"); sys.exit(0)
+    if what == "must": print("### Must fix\n\n1. **A hidden name leaks** — [x.py](file:///a/x.py#L3) shows it.\n   - Case: one\n\n### Should fix\n\n1. a long name\n\nSTILL THERE: none\nVERDICT: fail"); sys.exit(0)
     if "LEFT OPEN" in prompt: said(f"LAST {name}")
     if what == "open": print("1. sign-up has no limit\n**LEFT OPEN: sign-up has no limit**\nVERDICT: pass"); sys.exit(0)
     print("1. wrong colour\nSTILL THERE: none\nVERDICT: fail" if what == "fail" else "MISMATCHES: none\n**VERDICT: pass**")
@@ -180,6 +183,15 @@ def test_a_finding_goes_back_to_a_builder_and_is_reviewed_again(world):
     start(world, 1)
     assert sorted(finish(world)["built"]) == [1, 2, 3, 4]
     assert "FOUND 01 1. wrong colour" in said(world) and "01-review-code-2" in said(world) and "01-review-design-2" in said(world)
+
+
+def test_a_builder_hears_what_the_reviews_of_other_phases_found(world):
+    move(world, "code-01", "must")
+    start(world, 1, "--held", "02,03")
+    assert sorted(finish(world)["built"]) == [1, 4]
+    # only what had to be fixed, one line a point, with its phase; never its own phase's points, which it gets whole
+    assert "EARLIER 04-build-1 - phase 01: **A hidden name leaks** — [x.py] shows it. | \n" in said(world) and "EARLIER 01-" not in said(world)
+    assert "a long name" not in said(world).split("EARLIER 04-build-1")[1].splitlines()[0]
 
 
 def test_the_first_review_is_told_to_be_complete_and_the_next_one_what_changed(world):

@@ -37,13 +37,15 @@ MOST = 4  # phases at once, whatever was asked: each is an agent, and later its 
 VERDICT = re.compile(r"^\W*VERDICT\W+(pass|fail)\b", re.I | re.M)
 STILL = re.compile(r"^\W*STILL THERE\W+(?!none\b|no\b|nothing\b|n/a\b)\w", re.I | re.M)
 OPEN = re.compile(r"^\W*LEFT OPEN\W+(?!none\b|nothing\b|n/a\b)(\w.*)$", re.I | re.M)
+MUST = re.compile(r"^\W*Must fix\b[^\n]*$(.*?)(?=^\W*(?:Should fix|Nice to have|WENT THROUGH|STILL THERE|LEFT OPEN|VERDICT)\b|\Z)", re.I | re.M | re.S)
+POINT = re.compile(r"^ ?(?:\d+[.)]|[-*])\s+(.+)$", re.M)
 STATUS = re.compile(r"^\W*STATUS\W+(complete|partial|blocked)\b", re.I | re.M)
 
 BUILD = """Build phase {n:02d} of the project {project}, and only that phase, with the skill `run-phases`. You are its builder \
 (steps 2 and 3), and «Two phases side by side» applies: the phase has a copy of the project of its own, {copy}. Work only \
 in that folder and give it to every command as the project. Another phase may be built beside you. The person gave the go \
 for this unattended run and is not here.
-{again}{answer}{findings}- Do the quick check of step 3 in the copy. The full suite, the reviews (3b, 3c, 3d) and the commit are \
+{again}{answer}{findings}{earlier}- Do the quick check of step 3 in the copy. The full suite, the reviews (3b, 3c, 3d) and the commit are \
 not yours: this loop has them done after you. Commit nothing and stage nothing.
 - Write no line in PROGRESS.md, TRACE.md or ARCHITECTURE.md. Write what belongs there to {notes}: first the result block of \
 `run-phases`, with `STATUS: complete` only when every criterion is met and the quick check is green, then the paperwork.
@@ -57,6 +59,10 @@ FINDINGS = """- It was built once and sent back. What must be repaired is in {fi
 phase for every other place that can break the same rule (each function, route and message, not only the file named), and repair \
 them together, where they meet if they can meet in one place, with a test for each way in. Write in your notes where you looked \
 and what you found. Repair nothing of another kind.
+"""
+EARLIER = """- What the reviews found wrong in the other phases of this app is in {earlier}, one line each. Every line is a rule this app has \
+broken once. Where your phase has a place that can break the same rule, that is a criterion of yours, with its test. What your phase does not \
+touch does not concern you: repair nothing there.
 """
 
 DESIGN = """Only review. Change no file, repair nothing, commit nothing. Someone else built phase {n:02d} of {project} in the copy \
@@ -241,14 +247,33 @@ class Crew:
         self.loop.log(f"phase {n:02d}: building in {self.copy(n).name}")
         return None
 
+    def earlier(self, n: int) -> str:
+        """What the code reviews of the other phases sent back, a line for each point. In one app the reviews of phase 3 closed a way to see
+        a hidden name, and phase 7 opened it again on a new page: its builder had never heard of it."""
+        found = []
+        for f in sorted((self.loop.home / "reviews").glob("*-code.md")):
+            text, m = f.read_text("utf-8", "replace"), f.name.split("-")[0]
+            if m == f"{n:02d}" or (VERDICT.findall(text) or ["pass"])[-1].lower() != "fail":
+                continue
+            must = MUST.search(text)
+            for point in POINT.findall(must[1] if must else text):
+                line = " ".join(re.sub(r"\]\([^)]*\)", "]", point).split())
+                found.append(f"- phase {m}: {line[:300]}{'…' if len(line) > 300 else ''}")
+        there = self.loop.home / "findings" / f"{n:02d}-earlier.md"
+        there.unlink(missing_ok=True)
+        if not found:
+            return ""
+        there.write_text("\n".join(found) + "\n", "utf-8")
+        return EARLIER.format(earlier=there)
+
     def do_build(self, n: int) -> str | None:
         known, copy, home = self.known(n), self.copy(n), self.loop.home
         notes, question, answer = home / "notes" / f"{n:02d}.md", self.loop.path("questions", n), self.loop.path("answers", n)
-        before = working_tree_id(copy)
+        before, earlier = working_tree_id(copy), self.earlier(n)
         prompt = lambda: BUILD.format(  # noqa: E731 — asked again after a limit, when the copy holds half the work
             n=n, project=self.project, copy=copy, notes=notes, question=question,
             again=AGAIN if self.changed(n) else "", answer=ANSWER.format(answer=answer) if answer.is_file() else "",
-            findings=FINDINGS.format(findings=home / "findings" / f"{n:02d}.md") if known.get("sent_back") else "")
+            findings=FINDINGS.format(findings=home / "findings" / f"{n:02d}.md") if known.get("sent_back") else "", earlier=earlier)
         notes.unlink(missing_ok=True)
         said = self.agent(n, prompt, f"build-{known['round']}",
                           lambda _: notes.is_file() or question.is_file() or working_tree_id(copy) != before)
